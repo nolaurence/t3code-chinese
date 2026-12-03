@@ -1064,9 +1064,9 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// The v0.1.9 server compile cache adds ~23 bytecode entries under
-// resources/server-compile-cache, so the packaged payload sits at ~90 files.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 100;
+// Server compile cache plus v0.1.13 unpacked native addons (e.g. Cursor SDK, transcribe-cpp)
+// bring the packaged Windows payload to ~104 files.
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 120;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {

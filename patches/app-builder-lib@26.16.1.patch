@@ -26,7 +26,7 @@ diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/template
 +    # app; a path-prefix match reported those as a running app and blocked
 +    # installation with "cannot be closed". Keep the channel list in sync with
 +    # customAppRunningMessages in apps/desktop/resources/installer.nsh.
-+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and [IO.Path]::GetDirectoryName($$_.Path) -eq '$INSTDIR' -and [IO.Path]::GetFileName($$_.Path) -in 'T3 Code (Alpha).exe','T3 Code (Beta).exe','T3 Code (Nightly).exe'}).Count -gt 0) { exit 0 } else { exit 1 }"`
++    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and [IO.Path]::GetDirectoryName($$_.Path) -eq '$INSTDIR' -and [IO.Path]::GetFileName($$_.Path) -in 'T3 Code (Alpha).exe','T3 Code (Beta).exe','T3 Code (Browser).exe','T3 Code (Nightly).exe'}).Count -gt 0) { exit 0 } else { exit 1 }"`
      Pop ${_RETURN}
    ${else}
      !ifdef INSTALL_MODE_PER_ALL_USERS
@@ -95,3 +95,26 @@ diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/template
 +    !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 1
    ${endIf}
  !macroend
+diff --git a/out/util/resEdit.js b/out/util/resEdit.js
+--- a/out/util/resEdit.js
++++ b/out/util/resEdit.js
+@@ -29,6 +29,18 @@
+         patchManifestExecutionLevel(res, opts.requestedExecutionLevel, opts.file);
+     }
+     res.outputResource(executable);
+-    await (0, promises_1.writeFile)(opts.file, Buffer.from(executable.generate()));
++    const output = Buffer.from(executable.generate());
++    for (let attempt = 0; ; attempt += 1) {
++        try {
++            await (0, promises_1.writeFile)(opts.file, output);
++            break;
++        }
++        catch (error) {
++            if (attempt >= 15 || !error || (error.code !== "EBUSY" && error.code !== "EPERM" && error.code !== "EACCES")) {
++                throw error;
++            }
++            await new Promise(resolve => setTimeout(resolve, 200));
++        }
++    }
+ }
+ function patchManifestExecutionLevel(res, level, file) {
