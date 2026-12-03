@@ -91,29 +91,6 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
-  it("preserves a redacted Midscene API key while editing a model and permits replacing or clearing it", () => {
-    const saved = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      midscene: { modelApiKey: "saved-key", modelName: "vision-model" },
-    });
-    const edited = applyServerSettingsPatch(saved, {
-      midscene: { modelApiKey: "", modelApiKeyRedacted: true, modelName: "updated-model" },
-    });
-    expect(edited.midscene).toMatchObject({
-      modelApiKey: "saved-key",
-      modelApiKeyRedacted: false,
-      modelName: "updated-model",
-    });
-    const replaced = applyServerSettingsPatch(edited, {
-      midscene: { modelApiKey: "replacement-key", modelApiKeyRedacted: false },
-    });
-    expect(replaced.midscene.modelApiKey).toBe("replacement-key");
-    expect(
-      applyServerSettingsPatch(replaced, {
-        midscene: { modelApiKey: "", modelApiKeyRedacted: false },
-      }).midscene.modelApiKey,
-    ).toBe("");
-  });
-
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });
     expect([off.idleCompaction, off.compactIdleThreads]).toEqual(["off", false]);

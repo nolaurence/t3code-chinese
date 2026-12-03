@@ -55,8 +55,8 @@ describe("bundled Pi MCP extension", () => {
         cursor
           ? {
               tools: [
-                previewTool("preview_midscene_act", {
-                  title: "Act on preview with Midscene",
+                previewTool("preview_act", {
+                  title: "Act on preview",
                   schema: {
                     type: "object",
                     properties: { instruction: { type: "string" } },
@@ -104,12 +104,12 @@ describe("bundled Pi MCP extension", () => {
     ]);
     expect(harness.tools.map((tool) => tool.name)).toEqual([
       "preview_status",
-      "preview_midscene_act",
+      "preview_act",
     ]);
-    const midscene = harness.tools[1];
-    expect(midscene?.label).toBe("Act on preview with Midscene");
-    expect(midscene?.executionMode).toBe("sequential");
-    expect(midscene?.parameters).toEqual({
+    const act = harness.tools[1];
+    expect(act?.label).toBe("Act on preview");
+    expect(act?.executionMode).toBe("sequential");
+    expect(act?.parameters).toEqual({
       type: "object",
       properties: { instruction: { type: "string" } },
       required: ["instruction"],
@@ -117,7 +117,7 @@ describe("bundled Pi MCP extension", () => {
 
     const controller = new AbortController();
     const updates: unknown[] = [];
-    const result = await midscene?.execute(
+    const result = await act?.execute(
       "tool-call-1",
       { instruction: "Open settings" },
       controller.signal,
@@ -125,7 +125,7 @@ describe("bundled Pi MCP extension", () => {
     );
     expect(calls).toEqual([
       {
-        name: "preview_midscene_act",
+        name: "preview_act",
         args: { instruction: "Open settings" },
         signal: controller.signal,
       },
@@ -134,7 +134,7 @@ describe("bundled Pi MCP extension", () => {
       {
         content: [{ type: "text", text: "Inspecting preview" }],
         details: {
-          toolName: "preview_midscene_act",
+          toolName: "preview_act",
           progress: { progress: 1, total: 2, message: "Inspecting preview" },
         },
       },
@@ -144,7 +144,7 @@ describe("bundled Pi MCP extension", () => {
         { type: "text", text: "completed" },
         { type: "image", data: "AQID", mimeType: "image/png" },
       ],
-      details: { toolName: "preview_midscene_act", structuredContent: { ok: true } },
+      details: { toolName: "preview_act", structuredContent: { ok: true } },
     });
 
     const beforeAgentStart = harness.handlers.get("before_agent_start")?.[0];
@@ -161,13 +161,13 @@ describe("bundled Pi MCP extension", () => {
     const harness = makePiHarness();
     let connectCalls = 0;
     let firstCloseCalls = 0;
-    const tool = previewTool("preview_midscene_assert");
+    const tool = previewTool("preview_assert");
     const firstConnection: T3McpConnection = {
       listTools: async () => ({ tools: [tool] }),
       callTool: async () =>
         ({
           isError: true,
-          content: [{ type: "text", text: "Configured Midscene model is unavailable." }],
+          content: [{ type: "text", text: "Configured preview model is unavailable." }],
         }) as CallToolResult,
       close: async () => {
         firstCloseCalls += 1;
@@ -187,7 +187,7 @@ describe("bundled Pi MCP extension", () => {
     const registered = harness.tools[0];
 
     await expect(registered?.execute("call-1", {}, undefined, undefined)).rejects.toThrow(
-      "Configured Midscene model is unavailable.",
+      "Configured preview model is unavailable.",
     );
     expect(connectCalls).toBe(1);
     expect(firstCloseCalls).toBe(0);

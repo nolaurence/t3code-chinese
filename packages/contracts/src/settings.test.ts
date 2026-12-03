@@ -47,25 +47,12 @@ const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 const decodePiAgentSettings = Schema.decodeUnknownSync(PiAgentSettings);
 const decodeOmpSettings = Schema.decodeUnknownSync(OmpSettings);
 
-describe("Midscene settings", () => {
-  it("keeps old installations unconfigured and round-trips saved model configuration", () => {
-    expect(decodeServerSettings({}).midscene).toEqual({
-      modelApiKey: "",
-      modelApiKeyRedacted: false,
-      modelName: "",
-      modelFamily: "",
-      modelBaseUrl: "",
+describe("ServerSettings", () => {
+  it("ignores a legacy Midscene section when loading saved settings", () => {
+    const decoded = decodeServerSettings({
+      midscene: { modelApiKey: "old-key", modelName: "vision-model" },
     });
-    const midscene = {
-      modelApiKey: "model-key",
-      modelName: "vision-model",
-      modelFamily: "gpt-4o",
-      modelBaseUrl: "https://model.example.test/v1",
-    };
-    expect(encodeServerSettings(decodeServerSettings({ midscene }))).toMatchObject({ midscene });
-    expect(decodeServerSettingsPatch({ midscene: { modelName: "updated-model" } })).toEqual({
-      midscene: { modelName: "updated-model" },
-    });
+    expect(decoded).not.toHaveProperty("midscene");
   });
 });
 

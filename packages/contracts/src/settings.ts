@@ -1458,15 +1458,6 @@ export const StorageCleanupSettings = Schema.Struct({
 });
 export type StorageCleanupSettings = typeof StorageCleanupSettings.Type;
 
-export const MidsceneSettings = Schema.Struct({
-  modelApiKey: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  modelApiKeyRedacted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  modelName: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  modelFamily: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  modelBaseUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-});
-export type MidsceneSettings = typeof MidsceneSettings.Type;
-
 export const DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT = 500;
 export const MAX_WORKFLOW_SKIPPED_RUNS_KEPT = 10_000;
 const WorkflowSkippedRunsKept = Schema.Int.check(
@@ -1488,7 +1479,6 @@ export const CloudSpeechCredentials = Schema.Struct({
 });
 
 export const ServerSettings = Schema.Struct({
-  midscene: MidsceneSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -1938,15 +1928,6 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
-  midscene: Schema.optionalKey(
-    Schema.Struct({
-      modelApiKey: Schema.optionalKey(TrimmedString),
-      modelApiKeyRedacted: Schema.optionalKey(Schema.Boolean),
-      modelName: Schema.optionalKey(TrimmedString),
-      modelFamily: Schema.optionalKey(TrimmedString),
-      modelBaseUrl: Schema.optionalKey(TrimmedString),
-    }),
-  ),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

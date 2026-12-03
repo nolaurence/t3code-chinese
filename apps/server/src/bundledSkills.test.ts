@@ -1,11 +1,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 
@@ -13,7 +9,6 @@ import {
   initializeCodexAppServerWithBundledSkills,
   registerBundledSkillsExtraRoot,
   resolveAsarUnpackedPath,
-  resolveBundledMidsceneSkillPath,
   resolveBundledPiMcpExtensionPath,
   resolveBundledSkillsRoot,
 } from "./bundledSkills.ts";
@@ -34,45 +29,19 @@ const initializeParams = {
   },
 } as const;
 
-const SkillMetadata = Schema.Struct({
-  name: Schema.Literal("midscene-preview"),
-  description: Schema.String.check(Schema.isNonEmpty()),
-});
-const OpenAiSkillMetadata = Schema.Struct({
-  interface: Schema.Struct({
-    display_name: Schema.Literal("Midscene Preview"),
-    short_description: Schema.Literal("Control and verify the built-in browser"),
-    default_prompt: Schema.Literal("Use $midscene-preview to interact with the built-in browser."),
-  }),
-});
-const decodeSkillMetadata = Schema.decodeUnknownEffect(fromYaml(SkillMetadata));
-const decodeOpenAiSkillMetadata = Schema.decodeUnknownEffect(fromYaml(OpenAiSkillMetadata));
-
-function skillFrontmatter(markdown: string): string {
-  if (!markdown.startsWith("---\n")) throw new Error("Skill frontmatter must start the file.");
-  const end = markdown.indexOf("\n---\n", 4);
-  if (end === -1) throw new Error("Skill frontmatter is not terminated.");
-  return markdown.slice(4, end);
-}
-
 describe("bundled Skills", () => {
   it.effect("resolves the source or distribution sibling in regular filesystem layouts", () =>
     Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const root = "/opt/t3/apps/server/dist";
+      assert.equal(yield* resolveBundledSkillsRoot(root), path.join(root, "bundled-skills"));
       assert.equal(
-        yield* resolveBundledSkillsRoot("/opt/t3/apps/server/dist"),
-        "/opt/t3/apps/server/dist/bundled-skills",
-      );
-      assert.equal(
-        yield* resolveBundledMidsceneSkillPath("/opt/t3/apps/server/dist"),
-        "/opt/t3/apps/server/dist/bundled-skills/midscene-preview/SKILL.md",
-      );
-      assert.equal(
-        yield* resolveBundledPiMcpExtensionPath("/opt/t3/apps/server/dist"),
-        "/opt/t3/apps/server/dist/bundled-pi-extension/index.mjs",
+        yield* resolveBundledPiMcpExtensionPath(root),
+        path.join(root, "bundled-pi-extension", "index.mjs"),
       );
       assert.equal(
         yield* resolveBundledPiMcpExtensionPath("/opt/t3/apps/server/src"),
-        "/opt/t3/apps/server/src/bundled-pi-extension/index.ts",
+        path.join("/opt/t3/apps/server/src", "bundled-pi-extension", "index.ts"),
       );
     }).pipe(Effect.provide(NodePath.layer)),
   );
@@ -94,23 +63,15 @@ describe("bundled Skills", () => {
 
   it.effect("maps packaged macOS Skills to the external resources directory", () =>
     Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const appRoot = "/Applications/T3 Code.app/Contents/Resources";
       assert.equal(
-        yield* resolveBundledSkillsRoot(
-          "/Applications/T3 Code.app/Contents/Resources/app.asar/apps/server/dist",
-        ),
-        "/Applications/T3 Code.app/Contents/Resources/bundled-skills",
+        yield* resolveBundledSkillsRoot(`${appRoot}/app.asar/apps/server/dist`),
+        path.join(appRoot, "bundled-skills"),
       );
       assert.equal(
-        yield* resolveBundledMidsceneSkillPath(
-          "/Applications/T3 Code.app/Contents/Resources/app.asar/apps/server/dist",
-        ),
-        "/Applications/T3 Code.app/Contents/Resources/bundled-skills/midscene-preview/SKILL.md",
-      );
-      assert.equal(
-        yield* resolveBundledPiMcpExtensionPath(
-          "/Applications/T3 Code.app/Contents/Resources/app.asar/apps/server/dist",
-        ),
-        "/Applications/T3 Code.app/Contents/Resources/bundled-pi-extension/index.mjs",
+        yield* resolveBundledPiMcpExtensionPath(`${appRoot}/app.asar/apps/server/dist`),
+        path.join(appRoot, "bundled-pi-extension", "index.mjs"),
       );
     }).pipe(Effect.provide(NodePath.layer)),
   );
@@ -142,34 +103,6 @@ describe("bundled Skills", () => {
         String.raw`C:\Program Files\T3 Code\resources\bundled-pi-extension\index.mjs`,
       );
     }).pipe(Effect.provide(NodePath.layerWin32)),
-  );
-
-  it.effect("ships valid and matching Midscene Skill metadata", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* resolveBundledSkillsRoot(import.meta.dirname);
-      const skillDirectory = path.join(root, "midscene-preview");
-      const skillMarkdown = yield* fileSystem.readFileString(path.join(skillDirectory, "SKILL.md"));
-      const openAiYaml = yield* fileSystem.readFileString(
-        path.join(skillDirectory, "agents", "openai.yaml"),
-      );
-
-      const skill = yield* decodeSkillMetadata(skillFrontmatter(skillMarkdown));
-      const openAi = yield* decodeOpenAiSkillMetadata(openAiYaml);
-
-      assert.equal(skill.name, "midscene-preview");
-      assert.match(skill.description, /built-in browser/);
-      assert.match(
-        skillMarkdown,
-        /If configuration is unknown, do not call Midscene merely to probe it/,
-      );
-      assert.match(
-        skillMarkdown,
-        /Continue in the same built-in browser with deterministic `preview_\*` tools/,
-      );
-      assert.equal(openAi.interface.display_name, "Midscene Preview");
-    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("registers the bundled root after the initialized notification", () =>

@@ -47,6 +47,22 @@ layer("reasoning-text fork upgrade", (it) => {
       ]);
     }),
   );
+
+  it.effect("repairs the old migration 33 name on an otherwise current ledger", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        UPDATE effect_sql_migrations
+        SET name = 'ProjectionThreadMessageReasoningText'
+        WHERE migration_id = 33
+      `;
+
+      assert.deepEqual(yield* runMigrations(), [[33, "ProjectionThreadsSettled"]] as const);
+      assert.deepEqual(yield* sql`SELECT name FROM effect_sql_migrations WHERE migration_id = 33`, [
+        { name: "ProjectionThreadsSettled" },
+      ]);
+    }),
+  );
 });
 
 layer("077_ForkUpstreamProjectionCompatibility", (it) => {

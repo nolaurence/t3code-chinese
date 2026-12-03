@@ -67,7 +67,6 @@ import * as Feedback from "../feedback/FeedbackService.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
-import { PreviewMidsceneToolkit } from "./toolkits/preview-midscene/tools.ts";
 import { PreviewToolkit } from "./toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -615,7 +614,6 @@ it.effect("advertises the compact input schema for every registered tool", () =>
     const server = yield* McpServer.McpServer;
     const tools: Record<string, Tool.Any> = {
       ...PreviewToolkit.tools,
-      ...PreviewMidsceneToolkit.tools,
     };
 
     expect(server.tools.length).toBe(Object.keys(tools).length);

@@ -163,11 +163,6 @@ export function redactServerSettingsForClient(
       );
   return {
     ...shaped,
-    midscene: {
-      ...shaped.midscene,
-      modelApiKey: "",
-      modelApiKeyRedacted: shaped.midscene.modelApiKey.length > 0,
-    },
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
     // Older clients decode only "cliproxy" sources and reject the whole settings payload otherwise.
     usageLimitSources: client.httpUsageLimitSources

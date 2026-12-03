@@ -73,10 +73,6 @@ import * as ThreadHandlers from "./toolkits/thread/handlers.ts";
 import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
-import * as PreviewMidsceneService from "./PreviewMidsceneService.ts";
-import * as PreviewMidsceneRuntime from "./preview-midscene/PreviewMidsceneRuntime.ts";
-import { PreviewMidsceneToolkitHandlersLive } from "./toolkits/preview-midscene/handlers.ts";
-import { PreviewMidsceneToolkit } from "./toolkits/preview-midscene/tools.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
@@ -1235,21 +1231,10 @@ const layerPreviewSnapshotRegistration = imageToolRegistration(
   PreviewHandlers.layerSnapshot,
 );
 
-export const PreviewMidsceneToolkitRegistrationLive = toolkitRegistration(
-  PreviewMidsceneToolkit,
-  PreviewMidsceneToolkitHandlersLive,
-).pipe(
-  Layer.provide(PreviewMidsceneService.layer.pipe(Layer.provide(PreviewMidsceneRuntime.layer))),
-);
-
 export const layerPreviewToolkit = Layer.mergeAll(
   layerPreviewStandardToolkitRegistration,
   layerPreviewSnapshotRegistration,
-  PreviewMidsceneToolkitRegistrationLive,
 );
-
-// Midscene registration tests still build this layer on its own.
-export const PreviewToolkitRegistrationLive = PreviewMidsceneToolkitRegistrationLive;
 
 export const layerOrchestratorToolkit = toolkitRegistration(
   OrchestratorToolkit,

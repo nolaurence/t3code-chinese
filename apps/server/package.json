@@ -40,7 +40,6 @@
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@ff-labs/fff-node": "0.11.0",
-    "@midscene/core": "1.10.3",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@muse-code/sdk": "1.4.6",
     "@t3tools/issue-tracker-linear": "workspace:*",
