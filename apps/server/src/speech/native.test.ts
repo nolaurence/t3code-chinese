@@ -7,12 +7,46 @@ import { expect, it } from "vite-plus/test";
 
 import { loadNativeSpeechModel } from "./native.ts";
 
+it.each([
+  { descriptions: ["V3D 7.1.10.2"], acceleration: "auto", backend: "cpu" },
+  { descriptions: ["V3D 7.1.10.2", "Other GPU"], acceleration: "auto", backend: "Vulkan1" },
+  { descriptions: ["Other GPU"], acceleration: "auto", backend: "Vulkan0" },
+  { descriptions: ["V3D 7.1.10.2"], acceleration: 'gpu:["vulkan","Vulkan0"]', backend: "Vulkan0" },
+])(
+  "loads $backend with $acceleration on $descriptions",
+  async ({ descriptions, acceleration, backend }) => {
+    const moduleUrl = `data:text/javascript,${encodeURIComponent(`
+    const devices = ${JSON.stringify(descriptions)}.map((description, index) => ({
+      description, name: "Vulkan" + index, kind: "vulkan", deviceType: "igpu",
+    }));
+    export const getAvailableBackends = () => devices;
+    export const TranscribeModel = { load: async (_path, options) => ({
+      backend: options.device?.name ?? (options.backend === "auto" ? devices[0].name : options.backend),
+      capabilities: { supportsStreaming: false },
+      supports: () => false,
+    }) };
+  `)}`;
+    const model = await loadNativeSpeechModel(
+      "unused.gguf",
+      new AbortController().signal,
+      moduleUrl,
+      acceleration,
+    );
+    try {
+      expect(model.backend).toBe(backend);
+    } finally {
+      await model.dispose();
+    }
+  },
+);
+
 const fixture = (transcribe: string, maxAudioMs = 0, supportsVocabulary = false) =>
-  `data:text/javascript,${encodeURIComponent(`export const TranscribeModel = { load: async () => ({ capabilities: { supportsStreaming: false, maxAudioMs: ${maxAudioMs}, languages: ["en-US", "de-DE"] }, supports: (feature) => feature === "vocabulary" && ${supportsVocabulary}, transcribe: ${transcribe} }) };`)}`;
+  `data:text/javascript,${encodeURIComponent(`export const getAvailableBackends = () => []; export const TranscribeModel = { load: async () => ({ capabilities: { supportsStreaming: false, maxAudioMs: ${maxAudioMs}, languages: ["en-US", "de-DE"] }, supports: (feature) => feature === "vocabulary" && ${supportsVocabulary}, transcribe: ${transcribe} }) };`)}`;
 
 const fixtureWithUnrelatedIpcMessage = () =>
   `data:text/javascript,${encodeURIComponent(`
     process.send?.({ type: "unrelated-control-message" });
+    export const getAvailableBackends = () => [];
     export const TranscribeModel = {
       load: async () => ({ capabilities: { supportsStreaming: false }, supports: () => false, transcribe: async () => ({ text: "hello" }) }),
     };
@@ -20,6 +54,7 @@ const fixtureWithUnrelatedIpcMessage = () =>
 
 const streamingFixture = (feed: string, supportsVocabulary = false) =>
   `data:text/javascript,${encodeURIComponent(`
+  export const getAvailableBackends = () => [];
   export const TranscribeModel = { load: async () => ({
     capabilities: { supportsStreaming: true },
     supports: (feature) => feature === "vocabulary" && ${supportsVocabulary},
@@ -301,6 +336,7 @@ it("decodes complete stable chunks before Stop and returns the ordered final tai
 
 it("uses bounded offline chunks for a native streaming model without opening a session", async () => {
   const moduleUrl = `data:text/javascript,${encodeURIComponent(`
+    export const getAvailableBackends = () => [];
     export const TranscribeModel = { load: async () => ({
       capabilities: { supportsStreaming: true, maxAudioMs: 4000 },
       supports: () => false,
