@@ -6,7 +6,4 @@ uploads, and provider feedback uploads. The Agent feedback feature stores report
 
 ## Agent activity for mobile notifications
 
-With **Publish agent activity** enabled, the host sends project and thread titles, model
-names, activity status, and environment and thread identifiers to the T3 Connect relay
-to deliver mobile notifications and live activities. You can control publishing under
-**Settings > Sharing & access** on the host. See [Mobile notifications](./mobile-notifications.md).
+**Settings → Sharing & access → Publish agent activity** sends project/thread titles, model names, and turn status to the T3 Connect relay for [mobile notifications and live activities](./mobile-notifications.md). Turn it off directly on the host if you don't want it.

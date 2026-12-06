@@ -1,6 +1,6 @@
 # ACP providers
 
-T3 Code can run any coding agent from the official [ACP Registry](https://agentclientprotocol.com/get-started/registry) or any local ACP-compatible command. Built-in providers (Codex, Claude, Cursor, Grok, OpenCode, Pi, Antigravity) are enabled directly in **Settings → Providers** instead.
+T3 Code can run any coding agent from the official [ACP Registry](https://agentclientprotocol.com/get-started/registry) or any local ACP-compatible command. Enable built-in providers such as Codex, Claude, Grok Build, OpenCode, Pi, and Antigravity directly in **Settings → Providers**.
 
 Agents that T3 Code supports as their own providers, such as Codex, Claude, Cursor, Grok, OpenCode,
 and [Antigravity](./providers-antigravity.md), don't appear in the Registry list. Enable them in

@@ -6,7 +6,11 @@ import {
   injectMcpAppDocumentBootstrap,
   injectMcpAppThemeBootstrap,
 } from "@t3tools/shared/mcpApp";
-import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
+import {
+  FILE_PREVIEW_SCROLL_SCRIPT,
+  HTML_RENDER_ESCAPE_SCRIPT,
+  HTML_RENDER_FULLSCREEN_PARAM,
+} from "@t3tools/shared/htmlRender";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import {
   DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
@@ -44,13 +48,8 @@ import {
   storeAttachmentUpload,
   validateAttachmentUploadToken,
 } from "./assets/AttachmentUpload.ts";
-import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { traceRelayRequest } from "./cloud/traceRelayRequest.ts";
-import {
-  annotateEnvironmentRequest,
-  failEnvironmentAuthInvalid,
-  failEnvironmentInternal,
-} from "./auth/http.ts";
+import { annotateEnvironmentRequest } from "./auth/http.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import {
   browserApiCorsAllowedHeaders,
@@ -170,12 +169,19 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly mimeType?: string;
     readonly file?: OpenMediaFile;
     readonly renderIntent?: "mcp-app" | "file-preview";
+    readonly mcpAppDocumentProof?: string;
+    readonly forwardHtmlEscape?: boolean;
   },
   rangeHeader?: string,
   ifRangeHeader?: string,
   method: "GET" | "HEAD" = "GET",
+  isFrameNavigation = false,
 ) {
   const headers = assetResponseHeaders(asset.path, asset);
+  if (asset.renderIntent === "file-preview") {
+    // The signed URL stays the same while the workspace file changes, so a reload must revalidate.
+    headers["Cache-Control"] = "private, no-cache";
+  }
   if (
     asset.renderIntent === "mcp-app" &&
     !asset.download &&
@@ -185,13 +191,17 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     if (bytes === null) {
       return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });
     }
-    const body = pipe(
+    const html = pipe(
       new TextDecoder().decode(bytes),
       injectMcpAppThemeBootstrap,
       injectMcpAppCookieBootstrap,
-      // Applied last so it is the document's first script.
-      injectMcpAppDocumentBootstrap,
-      (html) => new TextEncoder().encode(html),
+    );
+    // Never return the proof in a readable cross-origin fetch or cache it for one.
+    const proof = asset.mcpAppDocumentProof;
+    if (proof !== undefined) headers["Cache-Control"] = "private, no-store";
+    headers["Referrer-Policy"] = "no-referrer";
+    const body = new TextEncoder().encode(
+      proof === undefined || isFrameNavigation ? injectMcpAppDocumentBootstrap(html, proof) : html,
     );
     headers["Content-Length"] = String(body.byteLength);
     return method === "HEAD"
@@ -215,6 +225,20 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
         ? HttpServerResponse.empty({ status: 200, headers })
         : HttpServerResponse.uint8Array(body, { headers });
     }
+  }
+  if (
+    asset.forwardHtmlEscape &&
+    !asset.download &&
+    headers["Content-Type"] === "text/html; charset=utf-8"
+  ) {
+    if (method === "HEAD") return HttpServerResponse.empty({ status: 200, headers });
+    const fs = yield* FileSystem.FileSystem;
+    return HttpServerResponse.stream(
+      fs
+        .stream(asset.path)
+        .pipe(Stream.concat(Stream.make(new TextEncoder().encode(HTML_RENDER_ESCAPE_SCRIPT)))),
+      { headers },
+    );
   }
   const mediaFile = asset.file;
   const mediaInfo = mediaFile ? yield* statMediaFile(asset.path, mediaFile) : undefined;
@@ -321,7 +345,8 @@ export const layerBrowserApiCors = Layer.unwrap(
         const withWildcardCors = wildcardCors(httpEffect);
         const withDevCors = devCors ? devCors(httpEffect) : undefined;
         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-          if (request.url.split("?", 1)[0] === MCP_HTTP_PATH) return httpEffect;
+          const path = request.url.split("?", 1)[0];
+          if (path === MCP_HTTP_PATH || path?.startsWith(`${MCP_HTTP_PATH}/up/`)) return httpEffect;
           if (!withDevCors) return withWildcardCors;
           if (request.headers.origin !== undefined) return withDevCors;
           if (request.method === "OPTIONS") {
@@ -454,10 +479,13 @@ export const layerAssetRoute = HttpRouter.add(
       );
     }
     return yield* assetFileResponse(
-      asset,
+      { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",
+      request.headers.origin === undefined &&
+        (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
+        (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
     ).pipe(
       Effect.orElseSucceed(() => HttpServerResponse.text("Internal Server Error", { status: 500 })),
     );

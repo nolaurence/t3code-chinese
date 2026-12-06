@@ -15,13 +15,7 @@ import { cn } from "~/lib/utils";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 import { observeResize } from "~/lib/observeResize";
 
-import {
-  createTranslator,
-  readLocalePreference,
-  useI18n,
-  type MessageKey,
-  type TranslateValues,
-} from "~/i18n";
+import { useI18n } from "~/i18n";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 260;
@@ -68,7 +62,7 @@ function valueFor(
   return metric === "tokens" ? entry.totalTokens : entry.costUsd;
 }
 
-export function buildPeriodColumns(
+function buildPeriodColumns(
   periods: readonly string[],
   byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>,
   metric: UsageChartMetric,
@@ -164,13 +158,20 @@ function areaPath(line: string) {
   return line === "" ? "" : `${line} L${VIEW_WIDTH},${VIEW_HEIGHT} L0,${VIEW_HEIGHT} Z`;
 }
 
-function niceScale(peak: number, count: number): { max: number; ticks: readonly number[] } {
+function niceScale(
+  peak: number,
+  count: number,
+  minStep: number,
+): { max: number; ticks: readonly number[] } {
   if (peak <= 0) return { max: 0, ticks: [0] };
 
   const rawStep = peak / count;
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
   const normalized = rawStep / magnitude;
-  const step = (normalized > 5 ? 10 : normalized > 2 ? 5 : normalized > 1 ? 2 : 1) * magnitude;
+  const step = Math.max(
+    (normalized > 5 ? 10 : normalized > 2 ? 5 : normalized > 1 ? 2 : 1) * magnitude,
+    minStep,
+  );
 
   const max = Math.ceil(peak / step) * step;
   const ticks: number[] = [];
@@ -183,6 +184,7 @@ const PLACEHOLDER_TICKS = Array.from({ length: TICK_COUNT + 1 }, (_, index) => i
 function chartScale(
   columns: readonly DayColumn[],
   loadingProviders: ReadonlySet<UsageProviderKind>,
+  minStep: number,
 ) {
   // Layered series each start at zero; summing peaks would waste plot height.
   const peak = columns.reduce(
@@ -191,7 +193,7 @@ function chartScale(
   );
   return peak === 0 && loadingProviders.size > 0
     ? { max: TICK_COUNT, ticks: PLACEHOLDER_TICKS, labeled: false }
-    : { ...niceScale(peak, TICK_COUNT), labeled: true };
+    : { ...niceScale(peak, TICK_COUNT, minStep), labeled: true };
 }
 
 function valueToY(value: number, max: number) {
@@ -206,7 +208,8 @@ function buildChart(
   loadingProviders: ReadonlySet<UsageProviderKind>,
 ) {
   const columns = buildPeriodColumns(periods, byPeriod, metric);
-  const scale = chartScale(columns, loadingProviders);
+  // Labels show whole tokens or whole cents, so finer steps would repeat a label.
+  const scale = chartScale(columns, loadingProviders, metric === "tokens" ? 1 : 0.01);
   const stepX = periods.length < 2 ? 0 : VIEW_WIDTH / (periods.length - 1);
   const paths = providers.map((provider) => {
     const slot = PROVIDER_ORDER.indexOf(provider);
@@ -314,10 +317,15 @@ function UsageChartPlot({
 }) {
   useI18n();
 
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  // The pointer's x as a fraction of the plot, so a period change re-derives the hovered bucket.
+  const [hoverFraction, setHoverFraction] = useState<number | null>(null);
   const plotRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const hoverPositionRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverIndex =
+    hoverFraction === null || periods.length === 0
+      ? null
+      : Math.min(periods.length - 1, Math.round(hoverFraction * (periods.length - 1)));
 
   const positionTooltip = () => {
     const plot = plotRef.current;
@@ -363,11 +371,9 @@ function UsageChartPlot({
     if (bounds.width === 0) return;
     const localX = Math.min(bounds.width, Math.max(0, event.clientX - bounds.left));
     const localY = Math.min(bounds.height, Math.max(0, event.clientY - bounds.top));
-    const fraction = localX / bounds.width;
-    const index = Math.round(fraction * (periods.length - 1));
     hoverPositionRef.current = { x: localX, y: localY };
     positionTooltip();
-    setHoverIndex(Math.min(periods.length - 1, Math.max(0, index)));
+    setHoverFraction(localX / bounds.width);
   };
 
   const hoveredPeriod = hoverIndex === null ? undefined : periods[hoverIndex];
@@ -379,7 +385,7 @@ function UsageChartPlot({
       onMouseMove={handleMove}
       onMouseLeave={() => {
         hoverPositionRef.current = null;
-        setHoverIndex(null);
+        setHoverFraction(null);
       }}
     >
       <svg
@@ -549,15 +555,15 @@ export function UsageProviderChart({
           <caption>
             {resolution === "hour"
               ? metric === "tokens"
-                ? gt("Hourly processed tokens by provider")
-                : gt("Hourly cost by provider")
+                ? gt`Hourly processed tokens by provider`
+                : gt`Hourly cost by provider`
               : metric === "tokens"
-                ? gt("Daily processed tokens by provider")
-                : gt("Daily cost by provider")}
+                ? gt`Daily processed tokens by provider`
+                : gt`Daily cost by provider`}
           </caption>
           <thead>
             <tr>
-              <th scope="col">{resolution === "hour" ? gt("Hour") : gt("Day")}</th>
+              <th scope="col">{resolution === "hour" ? gt`Hour` : gt`Day`}</th>
               {providers.map((provider) => (
                 <th key={provider} scope="col">
                   {PROVIDER_PRESENTATION[provider].label}

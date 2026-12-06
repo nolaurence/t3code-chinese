@@ -1,5 +1,5 @@
 diff --git a/out/targets/nsis/NsisTarget.js b/out/targets/nsis/NsisTarget.js
-index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7f22148a0 100644
+index 597b213..9542f5a 100644
 --- a/out/targets/nsis/NsisTarget.js
 +++ b/out/targets/nsis/NsisTarget.js
 @@ -366,7 +366,9 @@ class NsisTarget extends core_1.Target {
@@ -13,92 +13,11 @@ index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7
              try {
                  await nsisUtil_1.UninstallerReader.exec(installerPath, uninstallerPath);
              }
-diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
---- a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
-+++ b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
-@@ -64,6 +64,12 @@
- !macro FIND_PROCESS _FILE _RETURN
-   ${if} $IsPowerShellAvailable == 0
--    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')}).Count -gt 0) { exit 0 } else { exit 1 }"`
-+    # T3 Code: only a channel application counts as running. The install
-+    # directory also holds helper processes (resource monitor, conpty, ripgrep,
-+    # cursor sandbox, elevation shims) under resources\ that can outlive the
-+    # app; a path-prefix match reported those as a running app and blocked
-+    # installation with "cannot be closed". Keep the channel list in sync with
-+    # customAppRunningMessages in apps/desktop/resources/installer.nsh.
-+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and [IO.Path]::GetDirectoryName($$_.Path) -eq '$INSTDIR' -and [IO.Path]::GetFileName($$_.Path) -in 'T3 Code (Alpha).exe','T3 Code (Beta).exe','T3 Code (Browser).exe','T3 Code (Nightly).exe'}).Count -gt 0) { exit 0 } else { exit 1 }"`
-     Pop ${_RETURN}
-   ${else}
-     !ifdef INSTALL_MODE_PER_ALL_USERS
-@@ -90,8 +96,10 @@
-     StrCpy $0 ""
-   ${endIf}
-
-   ${if} $IsPowerShellAvailable == 0
-+    # Exclude this installer/uninstaller so a sweep cannot kill the process
-+    # running it; the taskkill fallback below already filters on PID.
--    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')} | % { Stop-Process -Id $$_.ProcessId $0 }"`
-+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase') -and $$_.ProcessId -ne $pid} | % { Stop-Process -Id $$_.ProcessId $0 }"`
-   ${else}
-     !ifdef INSTALL_MODE_PER_ALL_USERS
-       nsExec::Exec `taskkill /IM "${_FILE}" /FI "PID ne $pid"`
-@@ -103,6 +111,9 @@
- !macroend 
-
- !macro _CHECK_APP_RUNNING
-+  Var /GLOBAL appRunningMessage
-+  Var /GLOBAL appClosingMessage
-+  Var /GLOBAL appCannotBeClosedMessage
-   ${GetProcessInfo} 0 $pid $1 $2 $3 $4
-   ${if} $3 != "${APP_EXECUTABLE_FILENAME}"
-     ${if} ${isUpdated}
-@@ -112,17 +123,23 @@
-
-     !insertmacro FIND_PROCESS "${APP_EXECUTABLE_FILENAME}" $R0
-     ${if} $R0 == 0
-+      StrCpy $appRunningMessage "$(appRunning)"
-+      StrCpy $appClosingMessage "$(appClosing)"
-+      StrCpy $appCannotBeClosedMessage "$(appCannotBeClosed)"
-+      !ifmacrodef customAppRunningMessages
-+        !insertmacro customAppRunningMessages
-+      !endif
-       ${if} ${isUpdated}
-         # allow app to exit without explicit kill
-         Sleep 1000
-         Goto doStopProcess
-       ${endIf}
--      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK doStopProcess
-+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$appRunningMessage" /SD IDOK IDOK doStopProcess
-       Quit
-
-       doStopProcess:
-
--      DetailPrint "$(appClosing)"
-+      DetailPrint "$appClosingMessage"
-
-       !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 0
-       # to ensure that files are not "in-use"
-@@ -153,12 +170,15 @@
-         # App likely running with elevated permissions.
-         # Ask user to close it manually
-         ${if} $R1 > 1
--          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY loop
-+          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$appCannotBeClosedMessage" /SD IDCANCEL IDRETRY loop
-           Quit
-         ${else}
-           Goto loop
-         ${endIf}
-       not_running:
-     ${endIf}
-+    # No channel application is running: clear leftover helper processes under
-+    # the install directory so their images do not lock files during extraction.
-+    !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 1
-   ${endIf}
- !macroend
 diff --git a/out/util/resEdit.js b/out/util/resEdit.js
+index b35c6c5..31e6805 100644
 --- a/out/util/resEdit.js
 +++ b/out/util/resEdit.js
-@@ -29,6 +29,18 @@
+@@ -29,7 +29,19 @@ async function editWindowsResources(opts) {
          patchManifestExecutionLevel(res, opts.requestedExecutionLevel, opts.file);
      }
      res.outputResource(executable);
@@ -118,3 +37,367 @@ diff --git a/out/util/resEdit.js b/out/util/resEdit.js
 +    }
  }
  function patchManifestExecutionLevel(res, level, file) {
+     const manifestEntry = res.entries.find(e => e.type === 24 && e.id === 1);
+diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
+index 45fa35c..fa0d312 100644
+--- a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
++++ b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
+@@ -2,6 +2,9 @@
+     !include "nsProcess.nsh"
+ !endif
+ 
++# Every PowerShell call is bounded: a hung one would hold the single-instance mutex forever.
++!define /ifndef POWERSHELL_TIMEOUT_MS 30000
++
+ !ifmacrondef customCheckAppRunning
+   !include "getProcessInfo.nsh"
+   Var pid
+@@ -34,6 +37,12 @@
+   Var /GLOBAL PowerShellPath
+   StrCpy $CmdPath "$SYSDIR\cmd.exe"
+   StrCpy $PowerShellPath "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
++  # NSIS binaries are x86, so on ARM64 $SYSDIR is SysWOW64. Its emulated PowerShell
++  # can spin forever in Get-CimInstance; run the native one instead.
++  ${if} ${IsNativeARM64}
++  ${andIf} ${FileExists} "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
++    StrCpy $PowerShellPath "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
++  ${endIf}
+   !ifmacrodef customCheckAppRunning
+     !insertmacro customCheckAppRunning
+   !else
+@@ -45,12 +54,12 @@
+ !macro IS_POWERSHELL_AVAILABLE
+   Var /GLOBAL IsPowerShellAvailable ; 0 = available, 1 = not available
+   # Try running PowerShell with a simple command to check if it's available
+-  nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"`
++  nsExec::Exec /TIMEOUT=${POWERSHELL_TIMEOUT_MS} `"$PowerShellPath" -NoProfile -NonInteractive -C "if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"`
+   Pop $0  # Return code (0 = success, other = error)
+ 
+   ${if} $0 == 0
+     # PowerShell is available, check if it's not blocked by policies
+-    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-ExecutionPolicy -Scope Process) -eq 'Restricted') { exit 1 } else { exit 0 }"`
++    nsExec::Exec /TIMEOUT=${POWERSHELL_TIMEOUT_MS} `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-ExecutionPolicy -Scope Process) -eq 'Restricted') { exit 1 } else { exit 0 }"`
+     Pop $0
+   ${endIf}
+ 
+@@ -63,9 +72,19 @@
+ 
+ !macro FIND_PROCESS _FILE _RETURN
+   ${if} $IsPowerShellAvailable == 0
+-    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')}).Count -gt 0) { exit 0 } else { exit 1 }"`
++    # T3 Code: only a channel application counts as running. The install
++    # directory also holds helper processes (resource monitor, conpty, ripgrep,
++    # cursor sandbox, elevation shims) under resources\ that can outlive the
++    # app; a path-prefix match reported those as a running app and blocked
++    # installation with "cannot be closed". Keep the channel list in sync with
++    # customAppRunningMessages in apps/desktop/resources/installer.nsh.
++    nsExec::Exec /TIMEOUT=${POWERSHELL_TIMEOUT_MS} `"$PowerShellPath" -NoProfile -NonInteractive -C "if ((Get-CimInstance -ClassName Win32_Process | ? {$_.Path -and [IO.Path]::GetDirectoryName($_.Path) -eq '$INSTDIR' -and [IO.Path]::GetFileName($_.Path) -in 'T3 Code (Alpha).exe','T3 Code (Beta).exe','T3 Code (Browser).exe','T3 Code (Nightly).exe'}).Count -gt 0) { exit 0 } else { exit 1 }"`
+     Pop ${_RETURN}
+-  ${else}
++    ${if} ${_RETURN} == "timeout"
++      StrCpy $IsPowerShellAvailable 1
++    ${endIf}
++  ${endIf}
++  ${if} $IsPowerShellAvailable != 0
+     !ifdef INSTALL_MODE_PER_ALL_USERS
+       # exact match via findstr anchored to the start of each CSV line
+       nsExec::Exec `"$CmdPath" /C tasklist /FI "IMAGENAME eq ${_FILE}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${_FILE}\""`
+@@ -91,7 +110,9 @@
+   ${endIf}
+ 
+   ${if} $IsPowerShellAvailable == 0
+-    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')} | % { Stop-Process -Id $$_.ProcessId $0 }"`
++    # Exclude this installer/uninstaller so a sweep cannot kill the process
++    # running it; the taskkill fallback below already filters on PID.
++    nsExec::Exec /TIMEOUT=${POWERSHELL_TIMEOUT_MS} `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance -ClassName Win32_Process | ? {$_.Path -and $_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase') -and $_.ProcessId -ne $pid} | % { Stop-Process -Id $_.ProcessId $0 }"`
+   ${else}
+     !ifdef INSTALL_MODE_PER_ALL_USERS
+       nsExec::Exec `taskkill /IM "${_FILE}" /FI "PID ne $pid"`
+@@ -103,6 +124,9 @@
+ !macroend 
+ 
+ !macro _CHECK_APP_RUNNING
++  Var /GLOBAL appRunningMessage
++  Var /GLOBAL appClosingMessage
++  Var /GLOBAL appCannotBeClosedMessage
+   ${GetProcessInfo} 0 $pid $1 $2 $3 $4
+   ${if} $3 != "${APP_EXECUTABLE_FILENAME}"
+     ${if} ${isUpdated}
+@@ -112,17 +136,23 @@
+ 
+     !insertmacro FIND_PROCESS "${APP_EXECUTABLE_FILENAME}" $R0
+     ${if} $R0 == 0
++      StrCpy $appRunningMessage "$(appRunning)"
++      StrCpy $appClosingMessage "$(appClosing)"
++      StrCpy $appCannotBeClosedMessage "$(appCannotBeClosed)"
++      !ifmacrodef customAppRunningMessages
++        !insertmacro customAppRunningMessages
++      !endif
+       ${if} ${isUpdated}
+         # allow app to exit without explicit kill
+         Sleep 1000
+         Goto doStopProcess
+       ${endIf}
+-      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK doStopProcess
++      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$appRunningMessage" /SD IDOK IDOK doStopProcess
+       Quit
+ 
+       doStopProcess:
+ 
+-      DetailPrint "$(appClosing)"
++      DetailPrint "$appClosingMessage"
+ 
+       !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 0
+       # to ensure that files are not "in-use"
+@@ -153,12 +183,15 @@
+         # App likely running with elevated permissions.
+         # Ask user to close it manually
+         ${if} $R1 > 1
+-          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY loop
++          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$appCannotBeClosedMessage" /SD IDCANCEL IDRETRY loop
+           Quit
+         ${else}
+           Goto loop
+         ${endIf}
+       not_running:
+     ${endIf}
++    # No channel application is running: clear leftover helper processes under
++    # the install directory so their images do not lock files during extraction.
++    !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 1
+   ${endIf}
+ !macroend
+diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
+index 053772f..d5c45d0 100644
+--- a/templates/nsis/installSection.nsh
++++ b/templates/nsis/installSection.nsh
+@@ -1,110 +1,120 @@
+-!include installer.nsh
+-
+-InitPluginsDir
+-
+-${IfNot} ${Silent}
+-  SetDetailsPrint none
+-${endif}
+-
+-StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+-
+-# must be called before uninstallOldVersion
+-!insertmacro setLinkVars
+-
+-!ifdef ONE_CLICK
+-  !ifdef HEADER_ICO
+-    File /oname=$PLUGINSDIR\installerHeaderico.ico "${HEADER_ICO}"
+-  !endif
+-  ${IfNot} ${Silent}
+-    !ifdef HEADER_ICO
+-      SpiderBanner::Show /MODERN /ICON "$PLUGINSDIR\installerHeaderico.ico"
+-    !else
+-      SpiderBanner::Show /MODERN
+-    !endif
+-
+-    FindWindow $0 "#32770" "" $hwndparent
+-    FindWindow $0 "#32770" "" $hwndparent $0
+-    GetDlgItem $0 $0 1000
+-    SendMessage $0 ${WM_SETTEXT} 0 "STR:$(installing)"
+-
+-    StrCpy $1 $hwndparent
+-		System::Call 'user32::ShutdownBlockReasonCreate(${SYSTYPE_PTR}r1, w "$(installing)")'
+-  ${endif}
+-  !insertmacro CHECK_APP_RUNNING
+-!else
+-  ${ifNot} ${UAC_IsInnerInstance}
+-    !insertmacro CHECK_APP_RUNNING
+-  ${endif}
+-!endif
+-
+-Var /GLOBAL keepShortcuts
+-StrCpy $keepShortcuts "false"
+-!insertMacro setIsTryToKeepShortcuts
+-${if} $isTryToKeepShortcuts == "true"
+-  ReadRegStr $R1 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" KeepShortcuts
+-
+-  ${if} $R1 == "true"
+-  ${andIf} ${FileExists} "$appExe"
+-    StrCpy $keepShortcuts "true"
+-  ${endIf}
+-${endif}
+-
+-!insertmacro uninstallOldVersion SHELL_CONTEXT
+-!insertmacro handleUninstallResult SHELL_CONTEXT
+-
+-${if} $installMode == "all"
+-  !insertmacro uninstallOldVersion HKEY_CURRENT_USER
+-  !insertmacro handleUninstallResult HKEY_CURRENT_USER
+-${endIf}
+-
+-SetOutPath $INSTDIR
+-
+-!ifdef UNINSTALLER_ICON
+-  File /oname=uninstallerIcon.ico "${UNINSTALLER_ICON}"
+-!endif
+-
+-!insertmacro installApplicationFiles
+-!insertmacro registryAddInstallInfo
+-!insertmacro addStartMenuLink $keepShortcuts
+-!insertmacro addDesktopLink $keepShortcuts
+-
+-${if} ${FileExists} "$newStartMenuLink"
+-  StrCpy $launchLink "$newStartMenuLink"
+-${else}
+-  StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+-${endIf}
+-
+-!ifmacrodef registerFileAssociations
+-  !insertmacro registerFileAssociations
+-!endif
+-
+-!ifmacrodef customInstall
+-  !insertmacro customInstall
+-!endif
+-
+-!macro doStartApp
+-  # otherwise app window will be in background
+-  HideWindow
+-  !insertmacro StartApp
+-!macroend
+-
+-!ifdef ONE_CLICK
+-  # https://github.com/electron-userland/electron-builder/pull/3093#issuecomment-403734568
+-  !ifdef RUN_AFTER_FINISH
+-    ${ifNot} ${Silent}
+-    ${orIf} ${isForceRun}
+-      !insertmacro doStartApp
+-    ${endIf}
+-  !else
+-    ${if} ${isForceRun}
+-      !insertmacro doStartApp
+-    ${endIf}
+-  !endif
+-  !insertmacro quitSuccess
+-!else
+-  # for assisted installer run only if silent, because assisted installer has run after finish option
+-  ${if} ${isForceRun}
+-  ${andIf} ${Silent}
+-    !insertmacro doStartApp
+-  ${endIf}
+-!endif
++!include installer.nsh
++
++InitPluginsDir
++
++${IfNot} ${Silent}
++  SetDetailsPrint none
++${endif}
++
++StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
++
++# must be called before uninstallOldVersion
++!insertmacro setLinkVars
++
++!ifdef ONE_CLICK
++  !ifdef HEADER_ICO
++    File /oname=$PLUGINSDIR\installerHeaderico.ico "${HEADER_ICO}"
++  !endif
++  ${IfNot} ${Silent}
++    !ifdef HEADER_ICO
++      SpiderBanner::Show /MODERN /ICON "$PLUGINSDIR\installerHeaderico.ico"
++    !else
++      SpiderBanner::Show /MODERN
++    !endif
++
++    FindWindow $0 "#32770" "" $hwndparent
++    FindWindow $0 "#32770" "" $hwndparent $0
++    GetDlgItem $0 $0 1000
++    SendMessage $0 ${WM_SETTEXT} 0 "STR:$(installing)"
++
++    StrCpy $1 $hwndparent
++		System::Call 'user32::ShutdownBlockReasonCreate(${SYSTYPE_PTR}r1, w "$(installing)")'
++  ${endif}
++  !insertmacro CHECK_APP_RUNNING
++!else
++  ${ifNot} ${UAC_IsInnerInstance}
++    !insertmacro CHECK_APP_RUNNING
++  ${endif}
++!endif
++
++Var /GLOBAL keepShortcuts
++StrCpy $keepShortcuts "false"
++!insertMacro setIsTryToKeepShortcuts
++${if} $isTryToKeepShortcuts == "true"
++  ReadRegStr $R1 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" KeepShortcuts
++
++  ${if} $R1 == "true"
++  ${andIf} ${FileExists} "$appExe"
++    StrCpy $keepShortcuts "true"
++  ${endIf}
++${endif}
++
++# An installed uninstaller from before the ARM64 fix runs emulated PowerShell, which can hang in
++# Get-CimInstance. A Restricted process policy sends its app-running check to the tasklist fallback.
++${if} ${IsNativeARM64}
++  System::Call 'kernel32::SetEnvironmentVariable(t "PSExecutionPolicyPreference", t "Restricted")'
++${endIf}
++
++!insertmacro uninstallOldVersion SHELL_CONTEXT
++!insertmacro handleUninstallResult SHELL_CONTEXT
++
++${if} $installMode == "all"
++  !insertmacro uninstallOldVersion HKEY_CURRENT_USER
++  !insertmacro handleUninstallResult HKEY_CURRENT_USER
++${endIf}
++
++${if} ${IsNativeARM64}
++  System::Call 'kernel32::SetEnvironmentVariable(t "PSExecutionPolicyPreference", p 0)'
++${endIf}
++
++SetOutPath $INSTDIR
++
++!ifdef UNINSTALLER_ICON
++  File /oname=uninstallerIcon.ico "${UNINSTALLER_ICON}"
++!endif
++
++!insertmacro installApplicationFiles
++!insertmacro registryAddInstallInfo
++!insertmacro addStartMenuLink $keepShortcuts
++!insertmacro addDesktopLink $keepShortcuts
++
++${if} ${FileExists} "$newStartMenuLink"
++  StrCpy $launchLink "$newStartMenuLink"
++${else}
++  StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
++${endIf}
++
++!ifmacrodef registerFileAssociations
++  !insertmacro registerFileAssociations
++!endif
++
++!ifmacrodef customInstall
++  !insertmacro customInstall
++!endif
++
++!macro doStartApp
++  # otherwise app window will be in background
++  HideWindow
++  !insertmacro StartApp
++!macroend
++
++!ifdef ONE_CLICK
++  # https://github.com/electron-userland/electron-builder/pull/3093#issuecomment-403734568
++  !ifdef RUN_AFTER_FINISH
++    ${ifNot} ${Silent}
++    ${orIf} ${isForceRun}
++      !insertmacro doStartApp
++    ${endIf}
++  !else
++    ${if} ${isForceRun}
++      !insertmacro doStartApp
++    ${endIf}
++  !endif
++  !insertmacro quitSuccess
++!else
++  # for assisted installer run only if silent, because assisted installer has run after finish option
++  ${if} ${isForceRun}
++  ${andIf} ${Silent}
++    !insertmacro doStartApp
++  ${endIf}
++!endif

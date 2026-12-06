@@ -37,9 +37,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { NewProjectScriptInput } from "../projectScriptEditor";
 import { m } from "../../i18n/messages";
 import { toastManager } from "../ui/toast";
-import { useI18n, type Translate } from "../../i18n";
 
-function reportScriptFailure(result: AtomCommandResult<unknown, unknown>, _t?: Translate) {
+function reportScriptFailure(result: AtomCommandResult<unknown, unknown>) {
   if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
     const error = squashAtomCommandFailure(result);
     toastManager.add({
@@ -62,7 +61,6 @@ export function useProjectScriptSettings(
     project?: { id: ProjectId; scripts: readonly ProjectScript[] };
   }[],
 ) {
-  const { t } = useI18n();
   const projects = useProjects();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -80,6 +78,7 @@ export function useProjectScriptSettings(
     transform: (current: readonly ProjectScript[]) => readonly ProjectScript[] | null,
     scriptId?: string,
     keybinding?: string | null,
+    onSettingsSaved?: () => void,
   ): Promise<AtomCommandResult<void, unknown>> {
     if (savingRef.current || targets.length === 0) {
       const message = m(msg("No available machine, or another action change is saving."));
@@ -104,12 +103,11 @@ export function useProjectScriptSettings(
             }),
           ),
         ),
-        t,
       );
     }
     savingRef.current = true;
     setSaving(true);
-    return writeTargets(transform, scriptId, keybinding).finally(() => {
+    return writeTargets(transform, scriptId, keybinding, onSettingsSaved).finally(() => {
       savingRef.current = false;
       setSaving(false);
     });
@@ -119,6 +117,7 @@ export function useProjectScriptSettings(
     transform: (current: readonly ProjectScript[]) => readonly ProjectScript[] | null,
     scriptId: string | undefined,
     keybinding: string | null | undefined,
+    onSettingsSaved: (() => void) | undefined,
   ): Promise<AtomCommandResult<void, unknown>> {
     for (const { environmentId, settings, keybindings, project } of targets) {
       const current = project
@@ -146,7 +145,8 @@ export function useProjectScriptSettings(
             : { defaultProjectScripts: nextScripts ?? [] },
         },
       });
-      if (result._tag === "Failure") return reportScriptFailure(result, t);
+      if (result._tag === "Failure") return reportScriptFailure(result);
+      onSettingsSaved?.();
       const changedIds = scriptId
         ? [scriptId]
         : current
@@ -186,13 +186,18 @@ export function useProjectScriptSettings(
           : previous && !retainedElsewhere
             ? await removeKeybinding({ environmentId, input: previous })
             : null;
-        if (bindingResult?._tag === "Failure") return reportScriptFailure(bindingResult, t);
+        if (bindingResult?._tag === "Failure") return reportScriptFailure(bindingResult);
       }
     }
     return AsyncResult.success(undefined);
   }
 
-  function submit(scriptId: string | null, input: NewProjectScriptInput) {
+  function submit(
+    scriptId: string | null,
+    input: NewProjectScriptInput,
+    onActionCreated?: (scriptId: string) => void,
+    retryingCreation = false,
+  ) {
     const existingIds = [
       ...projects.flatMap((project) => project.scripts.map((script) => script.id)),
       ...targets.flatMap(({ settings, project }) =>
@@ -207,15 +212,36 @@ export function useProjectScriptSettings(
     ];
     const id = scriptId ?? nextProjectScriptId(input.name, existingIds);
     const next = buildProjectScript(id, input);
+    const creating = scriptId === null || retryingCreation;
+    // Another window may have deleted the action since the editor opened.
+    const missing =
+      !creating &&
+      targets.some(
+        ({ settings, project }) =>
+          !(
+            project ? resolveProjectScripts(settings, project) : settings.defaultProjectScripts
+          ).some((script) => script.id === id),
+      );
+    if (missing) {
+      return Promise.resolve(
+        reportScriptFailure(
+          AsyncResult.failure(Cause.fail(new Error(m(msg("Script not found."))))),
+        ),
+      );
+    }
     return persist(
       (current) => {
         const updated = current.map((script) =>
           script.id === id ? next : releaseClaimedRoles(script, input),
         );
-        return scriptId === null ? [...updated, next] : updated;
+        // A retried creation may have reached only some targets before failing.
+        return creating && !current.some((script) => script.id === id)
+          ? [...updated, next]
+          : updated;
       },
       id,
       input.keybinding,
+      creating ? () => onActionCreated?.(id) : undefined,
     );
   }
 
