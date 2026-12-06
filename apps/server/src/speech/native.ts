@@ -137,15 +137,7 @@ process.on("message", async (message) => {
   try {
     if (message.kind === "load") {
       speech = await loadSpeechModule(message.moduleUrl);
-      const { TranscribeModel, getAvailableBackends } = speech;
-      const device = message.acceleration.startsWith("gpu:")
-        ? getAvailableBackends().find((item) =>
-            (item.deviceType === "gpu" || item.deviceType === "igpu") &&
-            JSON.stringify([item.kind, item.deviceId ?? item.name]) === message.acceleration.slice(4))
-        : undefined;
-      if (message.acceleration.startsWith("gpu:") && !device)
-        throw new Error("The selected speech GPU is unavailable.");
-      model = await TranscribeModel.load(message.path, device ? { device } : { backend: message.acceleration });
+      model = await speech.TranscribeModel.load(message.path, modelLoadOptions(speech, message.acceleration));
       process.send({ type: "t3-speech-reply", ok: true, backend: model.backend,
         languages: model.capabilities.languages,
         supportsStreaming: model.capabilities.supportsStreaming,
@@ -224,13 +216,31 @@ const loaderEntry = `
     }
     return speech;
   };
+  const speechGpus = (speech) => speech.getAvailableBackends().filter((device) =>
+    device.deviceType === "gpu" || device.deviceType === "igpu");
+  const speechGpuId = (device) => JSON.stringify([device.kind, device.deviceId ?? device.name]);
+  // GGML inference on Raspberry Pi 5's V3D can stall inside Mesa before GPU dispatch.
+  const skipInAuto = (device) => device.kind === "vulkan" && /^V3D 7\\.1(?:\\.|$)/.test(device.description);
+  const modelLoadOptions = (speech, acceleration) => {
+    if (acceleration === "auto") {
+      const devices = speechGpus(speech);
+      if (devices.some(skipInAuto)) {
+        const device = devices.find((candidate) => !skipInAuto(candidate));
+        return device ? { device } : { backend: "cpu" };
+      }
+    } else if (acceleration.startsWith("gpu:")) {
+      const device = speechGpus(speech).find((candidate) => speechGpuId(candidate) === acceleration.slice(4));
+      if (!device) throw new Error("The selected speech GPU is unavailable.");
+      return { device };
+    }
+    return { backend: acceleration };
+  };
 `;
 
 const discoveryEntry = `
-  const { getAvailableBackends } = await loadSpeechModule(moduleUrl);
-  process.send(getAvailableBackends().filter((device) =>
-    device.deviceType === "gpu" || device.deviceType === "igpu").map((device) => ({
-      id: JSON.stringify([device.kind, device.deviceId ?? device.name]),
+  const speech = await loadSpeechModule(moduleUrl);
+  process.send(speechGpus(speech).map((device) => ({
+      id: speechGpuId(device),
       name: device.description || device.name,
     })));
 `;
