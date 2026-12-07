@@ -121,6 +121,7 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
+import { ReasoningTranslationObserver } from "../../state/reasoningTranslation";
 import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
   WorkGroupSection,
@@ -361,6 +362,15 @@ export function MessagesTimeline(props: MessagesTimelineProps) {
   const findOpen = find?.findOpen ?? props.findOpen;
   return (
     <McpServerIconsProvider environmentId={props.activeThreadEnvironmentId}>
+      <ReasoningTranslationObserver
+        environmentId={props.activeThreadEnvironmentId}
+        routeThreadKey={props.routeThreadKey}
+        threadRef={parseScopedThreadKey(props.routeThreadKey)}
+        timelineEntries={props.timelineEntries}
+        runs={props.runs}
+        latestRunId={props.latestRun?.runId ?? props.runningRunId ?? null}
+        canOperateThread={props.canOperateThread ?? false}
+      />
       <ConversationTimeline
         {...props}
         {...find}

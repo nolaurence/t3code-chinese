@@ -189,6 +189,7 @@ import {
   VcsStatusSubscriptionInput,
   VcsRefreshStatusResult,
   VcsStatusStreamEvent,
+  TextGenerationError,
 } from "./git.ts";
 import {
   ReviewBranchCommitsInput,
@@ -445,6 +446,8 @@ import {
   ListTextGeneratorModelsInput,
   ListTextGeneratorModelsResult,
   TextGeneratorError,
+  TranslateReasoningInput,
+  TranslateReasoningResult,
 } from "./settings.ts";
 import {
   WorkflowAnswerInput,
@@ -669,6 +672,7 @@ export const WS_METHODS = {
   serverGetResourceTelemetryHistory: "server.getResourceTelemetryHistory",
   serverRetryResourceTelemetry: "server.retryResourceTelemetry",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
+  serverTranslateReasoning: "server.translateReasoning",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
@@ -1278,6 +1282,12 @@ const WsServerListTextGeneratorModelsRpc = Rpc.make(WS_METHODS.serverListTextGen
   payload: ListTextGeneratorModelsInput,
   success: ListTextGeneratorModelsResult,
   error: Schema.Union([TextGeneratorError, EnvironmentAuthorizationError]),
+});
+
+const WsServerTranslateReasoningRpc = Rpc.make(WS_METHODS.serverTranslateReasoning, {
+  payload: TranslateReasoningInput,
+  success: TranslateReasoningResult,
+  error: Schema.Union([TextGenerationError, EnvironmentAuthorizationError]),
 });
 
 const WsServerPrepareTriageRpc = Rpc.make(WS_METHODS.serverPrepareTriage, {
@@ -2740,6 +2750,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetResourceTelemetryHistoryRpc,
   WsServerRetryResourceTelemetryRpc,
   WsServerListTextGeneratorModelsRpc,
+  WsServerTranslateReasoningRpc,
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,

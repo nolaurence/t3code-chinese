@@ -11035,6 +11035,8 @@
       }
     ]
   ],
+  "313e530902f60999": "Show translation",
+  "5cd3ae630e2f8c9a": "Show original",
   "6c7a46304d5a10a9": ["Limite de uso atingido. Tente novamente após ", ["resetTime"], "."],
   "1879b8ed43369156": "Limite de uso atingido.",
   "f6d3932712b66fe8": [["label"], ", falha na chamada de ferramenta"],
@@ -11122,6 +11124,7 @@
       "c": "”"
     }
   ],
+  "0c1ba78df99d556b": "Translating thinking…",
   "91aadfc843c600de": "Verificar conta Google",
   "a2aaca7ff8310186": "Abrir chat",
   "3a02a2fef4bc8115": "Atividade",
@@ -19084,6 +19087,7 @@
   "7be755d463d8e89c": "Cores do diff",
   "8093a166374c3111": "Animações dos painéis",
   "4289aa2fe13992f5": "Idioma",
+  "05712f5293b3131e": "Translate thinking",
   "3ac964c639e5b2de": "Formato de horário",
   "6a994710fa6038b8": "Notificações no app",
   "34e6a30e96e3a25c": "Agrupamento de projetos",
@@ -19146,6 +19150,7 @@
   "3d5b9f9cfd475dd8": "Comportamento do atalho de saída",
   "5800d26cbadde60a": "Exibição",
   "62510e88066336b3": "Redefinir o idioma para o padrão",
+  "782df04b8e780eac": "Reset translate thinking to default",
   "3f671ca6449aa067": "Redefinir o formato de horário para o padrão",
   "f2450e56e5c042ec": "Formato de horário",
   "76fe26bbd888a7eb": [["modifierLabel"], " + Enter para prompts de várias linhas"],
@@ -19274,6 +19279,7 @@
   "ca169211b232a6c4": "Pergunta antes de fechar terminais e parar os processos em execução.",
   "3fc130f1e8170073": "O modo \"Manter pressionado\" também sai ao pressionar duas vezes rapidamente.",
   "72c7fda6ae301e6d": "\"Padrão do sistema\" usa o idioma do navegador ou do sistema operacional.",
+  "92e37fb94338fa84": "Automatically translate completed Antigravity and Codex thinking into your interface language using the selected text generation model.",
   "b9ebecdb8db71466": "\"Padrão do sistema\" usa o formato de horário do navegador ou do sistema operacional.",
   "62f8a7774dc1ffb7": "Enfileirar",
   "c711b55bc1500f08": "Direcionar",
@@ -19589,6 +19595,7 @@
   "06fc34ffaa476b64": "notificação som alerta conclusão resposta aprovação desktop",
   "e53926e46882fb86": "notificação aviso pop-up conclusão resposta aprovação falha",
   "5ac8ffe5a0115823": "idioma localidade tradução inglês english deutsch alemão español espanhol français francês português portuguese brasil brasileiro chinês 中文 japonês 日本語 coreano 한국어 russo русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
+  "318830c9c31277cb": "reasoning thought chain of thought translate translation antigravity codex 思维链 翻译",
   "c07429ef849c64c3": "horário relógio localidade sistema navegador so 12 horas 24 horas",
   "91e5a5c66217e7d0": "saída token parágrafo em buffer aguardar turno legado",
   "70b8c36ffa9244b8": "diff ignorar espaços edições padrão",

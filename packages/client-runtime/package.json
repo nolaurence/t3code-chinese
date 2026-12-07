@@ -275,6 +275,10 @@
       "types": "./src/state/attachmentUploads.ts",
       "default": "./src/state/attachmentUploads.ts"
     },
+    "./state/reasoning-translation": {
+      "types": "./src/state/reasoningTranslation.ts",
+      "default": "./src/state/reasoningTranslation.ts"
+    },
     "./text-paste": {
       "types": "./src/textPaste.ts",
       "default": "./src/textPaste.ts"

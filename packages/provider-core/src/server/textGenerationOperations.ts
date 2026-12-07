@@ -10,6 +10,7 @@ import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
+  buildReasoningTranslationPrompt,
   buildReviewGuidePrompt,
   buildThreadTitlePrompt,
 } from "./textGenerationPrompts.ts";
@@ -189,6 +190,20 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
       });
     });
 
+  const generateReasoningTranslation: ProviderTextGeneration["generateReasoningTranslation"] =
+    Effect.fn(`${name}.generateReasoningTranslation`)(function* (input) {
+      const generated = yield* run({
+        operation: "generateReasoningTranslation",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        ...buildReasoningTranslationPrompt({
+          text: input.text,
+          targetLocale: input.targetLocale,
+        }),
+      });
+      return { text: generated.text.trim() || input.text };
+    });
+
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = Effect.fn(
     `${name}.generateReviewGuide`,
   )(function* (input) {
@@ -208,5 +223,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateReasoningTranslation,
   } satisfies ProviderTextGeneration;
 }

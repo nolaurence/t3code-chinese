@@ -22,6 +22,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
+  TurnItemId,
 } from "./baseSchemas.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
@@ -639,6 +640,9 @@ export const ClientSettingsSchema = Schema.Struct({
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showAssistantReasoning: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  translateAssistantReasoning: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -1128,6 +1132,21 @@ export const ListTextGeneratorModelsResult = Schema.Struct({
   testedModel: Schema.optional(TrimmedNonEmptyString),
 });
 export type ListTextGeneratorModelsResult = typeof ListTextGeneratorModelsResult.Type;
+
+export const TranslateReasoningInput = Schema.Struct({
+  turnItemId: TurnItemId,
+  text: TrimmedNonEmptyString,
+  targetLocale: TrimmedNonEmptyString,
+  providerDriver: ProviderDriverKind,
+  projectId: Schema.optional(Schema.NullOr(ProjectId)),
+});
+export type TranslateReasoningInput = typeof TranslateReasoningInput.Type;
+
+export const TranslateReasoningResult = Schema.Struct({
+  translatedText: Schema.String,
+  cached: Schema.Boolean,
+});
+export type TranslateReasoningResult = typeof TranslateReasoningResult.Type;
 
 export class TextGeneratorError extends Schema.TaggedError<TextGeneratorError>()(
   "TextGeneratorError",
@@ -2344,5 +2363,6 @@ export const ClientSettingsPatch = Schema.Struct({
   wordWrap: Schema.optionalKey(Schema.Boolean),
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
   showAssistantReasoning: Schema.optionalKey(Schema.Boolean),
+  translateAssistantReasoning: Schema.optionalKey(Schema.Boolean),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

@@ -60,6 +60,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuerySelector } from "../../state/query";
+import { useReasoningEntryTranslation } from "../../state/reasoningTranslation";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
@@ -267,28 +268,61 @@ const toolCallExpandedBodyClassName =
 
 const stopRowToggle = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
+function ReasoningTraceItem({
+  entry,
+  streaming,
+}: {
+  entry: TimelineWorkEntry;
+  streaming: boolean;
+}) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const translation = useReasoningEntryTranslation(ctx.activeThreadEnvironmentId, entry);
+  const text = translation.text || (entry.detail ?? "");
+  return (
+    <div className="space-y-1.5">
+      <ChatMarkdown
+        className="text-foreground"
+        text={text}
+        cwd={ctx.markdownCwd}
+        threadRef={ctx.threadRef ?? undefined}
+        skills={ctx.skills}
+        isStreaming={streaming}
+        streamingId={entry.id}
+        headingLevelOffset={MESSAGE_HEADING_LEVEL}
+        onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+        onImageExpand={ctx.onImageExpand}
+        lineBreaks
+      />
+      {translation.isTranslating ? (
+        <p className="text-2xs text-muted-foreground">
+          <T>Translating thinking…</T>
+        </p>
+      ) : translation.hasTranslation ? (
+        <div className="flex items-center gap-2 text-2xs text-muted-foreground">
+          <InlineButton
+            onClick={(event) => {
+              event.stopPropagation();
+              translation.toggleShowOriginal();
+            }}
+            onKeyDown={stopRowToggle}
+          >
+            {translation.showingOriginal ? gt`Show translation` : gt`Show original`}
+          </InlineButton>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
   const { isWorking, latestRunId } = use(TimelineRowActivityCtx);
   const isStreaming = (entry: TimelineWorkEntry) =>
     isWorking && entry.runId === latestRunId && entry.toolLifecycleStatus === "inProgress";
   return (
     <WorkLogDetails followLive={entries.some(isStreaming)}>
       {entries.map((entry) => (
-        <ChatMarkdown
-          key={entry.id}
-          className="text-foreground"
-          text={entry.detail ?? ""}
-          cwd={ctx.markdownCwd}
-          threadRef={ctx.threadRef ?? undefined}
-          skills={ctx.skills}
-          isStreaming={isStreaming(entry)}
-          streamingId={entry.id}
-          headingLevelOffset={MESSAGE_HEADING_LEVEL}
-          onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-          onImageExpand={ctx.onImageExpand}
-          lineBreaks
-        />
+        <ReasoningTraceItem key={entry.id} entry={entry} streaming={isStreaming(entry)} />
       ))}
     </WorkLogDetails>
   );
@@ -391,6 +425,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     syncLayout();
   };
   const isReasoning = workEntry.itemType === "reasoning";
+  const reasoningTranslation = useReasoningEntryTranslation(
+    ctx.activeThreadEnvironmentId,
+    isReasoning ? workEntry : null,
+  );
   const questionHeading = workEntry.questionAnswer
     ? getQuestionTextPreview(workEntry.questionAnswer)
     : "";
@@ -701,7 +739,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               {isReasoning && !expanded ? (
                 <ChatMarkdown
                   inline
-                  text={sliceThoughtPreviewSource(workEntry.detail ?? previewText)}
+                  text={sliceThoughtPreviewSource(
+                    reasoningTranslation.text || (workEntry.detail ?? previewText),
+                  )}
                   cwd={ctx.markdownCwd}
                   parseRawHtml={false}
                   extensions={

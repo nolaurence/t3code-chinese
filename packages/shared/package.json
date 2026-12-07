@@ -7,6 +7,10 @@
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
     },
+    "./reasoningTranslation": {
+      "types": "./src/reasoningTranslation.ts",
+      "import": "./src/reasoningTranslation.ts"
+    },
     "./messageTimestamp": {
       "types": "./src/messageTimestamp.ts",
       "import": "./src/messageTimestamp.ts"

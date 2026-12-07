@@ -118,10 +118,26 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export interface ReasoningTranslationInput {
+  cwd: string;
+  text: string;
+  targetLocale: string;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+}
+
+export interface ReasoningTranslationResult {
+  text: string;
+}
+
 export interface ProviderTextGeneration {
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;
+
+  readonly generateReasoningTranslation: (
+    input: ReasoningTranslationInput,
+  ) => Effect.Effect<ReasoningTranslationResult, TextGenerationError>;
 
   readonly generateCommitMessage: (
     input: CommitMessageGenerationInput,

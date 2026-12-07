@@ -10834,6 +10834,8 @@
       }
     ]
   ],
+  "313e530902f60999": "Show translation",
+  "5cd3ae630e2f8c9a": "Show original",
   "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
   "1879b8ed43369156": "Usage limit reached.",
   "f6d3932712b66fe8": [["label"], ", tool call failed"],
@@ -10921,6 +10923,7 @@
       "c": "”"
     }
   ],
+  "0c1ba78df99d556b": "Translating thinking…",
   "91aadfc843c600de": "Verify Google account",
   "a2aaca7ff8310186": "Open chat",
   "3a02a2fef4bc8115": "Activity",
@@ -18822,6 +18825,7 @@
   "7be755d463d8e89c": "Diff colors",
   "8093a166374c3111": "Panel animations",
   "4289aa2fe13992f5": "Language",
+  "05712f5293b3131e": "Translate thinking",
   "3ac964c639e5b2de": "Time format",
   "6a994710fa6038b8": "In-app notifications",
   "34e6a30e96e3a25c": "Project Grouping",
@@ -18884,6 +18888,7 @@
   "3d5b9f9cfd475dd8": "Quit shortcut behavior",
   "5800d26cbadde60a": "Display",
   "62510e88066336b3": "Reset language to default",
+  "782df04b8e780eac": "Reset translate thinking to default",
   "3f671ca6449aa067": "Reset time format to default",
   "f2450e56e5c042ec": "Timestamp format",
   "76fe26bbd888a7eb": [["modifierLabel"], " + Enter for multiline prompts"],
@@ -19012,6 +19017,7 @@
   "ca169211b232a6c4": "Ask before closing terminals and stopping their running processes.",
   "3fc130f1e8170073": "Hold mode also quits on two quick presses.",
   "72c7fda6ae301e6d": "System default follows your browser or OS language.",
+  "92e37fb94338fa84": "Automatically translate completed Antigravity and Codex thinking into your interface language using the selected text generation model.",
   "b9ebecdb8db71466": "System default follows your browser or OS clock preference.",
   "62f8a7774dc1ffb7": "Queue",
   "c711b55bc1500f08": "Steer",
@@ -19327,6 +19333,7 @@
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
+  "318830c9c31277cb": "reasoning thought chain of thought translate translation antigravity codex 思维链 翻译",
   "c07429ef849c64c3": "timestamp clock locale system browser os 12 hour 24 hour",
   "91e5a5c66217e7d0": "output token paragraph buffered wait turn legacy",
   "70b8c36ffa9244b8": "diff ignore spaces edits default",

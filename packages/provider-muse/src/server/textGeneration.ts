@@ -32,6 +32,7 @@ import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
+  buildReasoningTranslationPrompt,
   buildThreadTitlePrompt,
 } from "@t3tools/provider-core/server/textGenerationPrompts";
 import {
@@ -392,6 +393,18 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
         modelSelection: input.modelSelection,
       });
     });
+  const generateReasoningTranslation: ProviderTextGeneration["generateReasoningTranslation"] =
+    Effect.fn("MuseTextGeneration.generateReasoningTranslation")(function* (input) {
+      const generated = yield* runMuseJson({
+        operation: "generateReasoningTranslation",
+        ...buildReasoningTranslationPrompt({
+          text: input.text,
+          targetLocale: input.targetLocale,
+        }),
+        modelSelection: input.modelSelection,
+      });
+      return { text: generated.text.trim() || input.text };
+    });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
   return {
@@ -401,5 +414,6 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateReasoningTranslation,
   } satisfies ProviderTextGeneration;
 });

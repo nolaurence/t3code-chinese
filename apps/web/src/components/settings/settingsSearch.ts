@@ -833,6 +833,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "translate-assistant-reasoning",
+    title: msg("Translate thinking"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("reasoning thought chain of thought translate translation antigravity codex 思维链 翻译"),
+    ],
+  },
+  {
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",

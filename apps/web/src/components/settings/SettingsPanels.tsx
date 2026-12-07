@@ -539,6 +539,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Environment identification`]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
+    ...(settings.translateAssistantReasoning !==
+    DEFAULT_UNIFIED_SETTINGS.translateAssistantReasoning
+      ? [gt`Translate thinking`]
+      : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt`Time format`]
       : []),
@@ -731,6 +735,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
+      translateAssistantReasoning: DEFAULT_UNIFIED_SETTINGS.translateAssistantReasoning,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
@@ -1198,6 +1203,38 @@ export function GeneralSettingsPanel() {
                 ))}
               </SelectPopup>
             </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("translate-assistant-reasoning")}
+          description={
+            <T>
+              Automatically translate completed Antigravity and Codex thinking into your interface
+              language using the selected text generation model.
+            </T>
+          }
+          resetAction={
+            settings.translateAssistantReasoning !==
+            DEFAULT_UNIFIED_SETTINGS.translateAssistantReasoning ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset translate thinking to default`}
+                onClick={() =>
+                  updateSettings({
+                    translateAssistantReasoning:
+                      DEFAULT_UNIFIED_SETTINGS.translateAssistantReasoning,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.translateAssistantReasoning}
+              onCheckedChange={(checked) =>
+                updateSettings({ translateAssistantReasoning: Boolean(checked) })
+              }
+              aria-label={gt`Translate thinking`}
+            />
           }
         />
         <SettingsRow

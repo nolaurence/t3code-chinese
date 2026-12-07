@@ -66,6 +66,7 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
+import { useReasoningEntryTranslation } from "../../state/reasoningTranslation";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
@@ -615,6 +616,14 @@ export function LiveWorkEntryTimelineRow({
   const serverIcon = useMcpServerIcon(row.entry.toolSource?.key);
   const gt = useGT();
   const m = useMessages();
+  const thoughtTranslation = useReasoningEntryTranslation(
+    ctx.activeThreadEnvironmentId,
+    row.thought && !row.expanded ? row.thought : null,
+  );
+  const entryTranslation = useReasoningEntryTranslation(
+    ctx.activeThreadEnvironmentId,
+    row.entry.itemType === "reasoning" ? row.entry : null,
+  );
   const threadTarget = useThreadReadTarget(
     row.entry,
     ctx.activeThreadEnvironmentId,
@@ -631,7 +640,9 @@ export function LiveWorkEntryTimelineRow({
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   const thoughtLine =
     row.thought && !row.expanded
-      ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
+      ? liveThoughtLine(
+          sliceThoughtPreviewSource(thoughtTranslation.text || (row.thought.detail ?? "")),
+        )
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
 
@@ -687,7 +698,7 @@ export function LiveWorkEntryTimelineRow({
           ) : row.entry.itemType === "reasoning" ? (
             <ChatMarkdown
               inline
-              text={sliceThoughtPreviewSource(row.entry.detail ?? label)}
+              text={sliceThoughtPreviewSource(entryTranslation.text || (row.entry.detail ?? label))}
               cwd={ctx.markdownCwd}
               parseRawHtml={false}
               extensions={
