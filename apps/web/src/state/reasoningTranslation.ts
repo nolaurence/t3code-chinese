@@ -72,11 +72,12 @@ export interface ReasoningDisplayTranslation {
 export function useReasoningEntryTranslation(
   environmentId: EnvironmentId,
   entry: WorkLogEntry | null,
+  sourceTextOverride?: string,
 ): ReasoningDisplayTranslation {
   const locale = useLocale();
   const enabled = useClientSettings((settings) => settings.translateAssistantReasoning);
   const isReasoning = entry?.itemType === "reasoning";
-  const sourceText = isReasoning && entry ? reasoningEntryText(entry) : "";
+  const sourceText = isReasoning && entry ? (sourceTextOverride ?? reasoningEntryText(entry)) : "";
   const turnItemId = isReasoning && entry ? resolveReasoningTurnItemId(entry) : null;
   const key =
     enabled && isReasoning && turnItemId && sourceText
