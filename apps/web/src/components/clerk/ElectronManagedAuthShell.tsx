@@ -2,8 +2,8 @@ import { passkeys } from "@clerk/electron/passkeys";
 import { ClerkProvider } from "@clerk/electron/react";
 import type { ReactNode } from "react";
 
-import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { clerkAppearance } from "./clerkAppearance";
+import { OfficialClerkCloudAuthBridge } from "./OfficialClerkCloudAuthBridge";
 
 /** Load only lazily inside desktop; clerk-js is statically bundled and would otherwise enter every
  * client's startup graph. */
@@ -21,7 +21,7 @@ export default function ElectronManagedAuthShell({
       publishableKey={publishableKey}
       passkeys={passkeys}
     >
-      <ManagedRelayAuthProvider>{children}</ManagedRelayAuthProvider>
+      <OfficialClerkCloudAuthBridge>{children}</OfficialClerkCloudAuthBridge>
     </ClerkProvider>
   );
 }

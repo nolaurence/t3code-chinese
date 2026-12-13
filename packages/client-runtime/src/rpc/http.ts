@@ -12,6 +12,7 @@ import {
   type EnvironmentScopeRequiredError,
 } from "@t3tools/contracts";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
+import { extractTunnelPathPrefix } from "@t3tools/shared/advertisedEndpoint";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -101,10 +102,11 @@ export const layerRemoteHttpClient = (
 
 const remoteApiBaseUrl = (httpBaseUrl: string): string => {
   const url = new URL(httpBaseUrl);
-  url.pathname = "/";
+  const tunnelPrefix = extractTunnelPathPrefix(url.pathname);
+  url.pathname = tunnelPrefix.length > 0 ? tunnelPrefix : "/";
   url.search = "";
   url.hash = "";
-  return url.toString();
+  return tunnelPrefix.length > 0 ? `${url.origin}${tunnelPrefix}` : url.toString();
 };
 
 export const makeEnvironmentHttpApiClient = (httpBaseUrl: string) =>

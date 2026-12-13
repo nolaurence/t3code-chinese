@@ -34,7 +34,7 @@ import {
 import { encodeOAuthScope, oauthScopeSetEquals } from "@t3tools/shared/oauthScope";
 import { decodeRelayJwt } from "@t3tools/shared/relayJwt";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
-import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import { normalizeSecureRelayUrl, normalizeSelfHostedRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -373,6 +373,7 @@ export interface ManagedRelayClientLayerOptions {
   readonly relayUrl: string;
   readonly clientId: RelayPublicClientId;
   readonly accessTokenStore?: ManagedRelayAccessTokenStore;
+  readonly allowInsecureRelayUrl?: boolean;
 }
 
 export class ManagedRelayClient extends Context.Service<
@@ -577,7 +578,9 @@ function disabledManagedRelayClient(relayUrl: string): ManagedRelayClient["Servi
 export const make = Effect.fn("ManagedRelayClient.make")(function* (
   options: ManagedRelayClientLayerOptions,
 ) {
-  const relayUrl = normalizeSecureRelayUrl(options.relayUrl);
+  const relayUrl = options.allowInsecureRelayUrl
+    ? normalizeSelfHostedRelayUrl(options.relayUrl)
+    : normalizeSecureRelayUrl(options.relayUrl);
   if (relayUrl === null) {
     return disabledManagedRelayClient(options.relayUrl);
   }

@@ -1,0 +1,19 @@
+services:
+  t3-selfhosted:
+    build:
+      context: ../..
+      dockerfile: infra/selfhosted/Dockerfile
+    container_name: t3-selfhosted
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      T3_SELFHOSTED_HOST: "0.0.0.0"
+      T3_SELFHOSTED_PORT: "8788"
+    ports:
+      - "${T3_SELFHOSTED_HOST_PORT:-8788}:8788"
+    volumes:
+      - t3_selfhosted_data:/data
+
+volumes:
+  t3_selfhosted_data:

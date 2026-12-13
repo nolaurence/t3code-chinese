@@ -8,6 +8,7 @@ import {
   WS_METHODS,
 } from "@t3tools/contracts";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
+import { extractTunnelPathPrefix } from "@t3tools/shared/advertisedEndpoint";
 import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import {
   getProjectFaviconResourceKey,
@@ -59,6 +60,13 @@ function parseAssetCollectionKey(
 
 export function resolveAssetUrl(httpBaseUrl: string, relativeUrl: string): string | null {
   try {
+    if (relativeUrl.startsWith("/") && !relativeUrl.startsWith("//")) {
+      const base = new URL(httpBaseUrl);
+      const tunnelPrefix = extractTunnelPathPrefix(base.pathname);
+      if (tunnelPrefix.length > 0 && !relativeUrl.startsWith(`${tunnelPrefix}/`)) {
+        return new URL(`${tunnelPrefix}${relativeUrl}`, base.origin).toString();
+      }
+    }
     return new URL(relativeUrl, httpBaseUrl).toString();
   } catch {
     return null;

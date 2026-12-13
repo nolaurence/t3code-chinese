@@ -1454,6 +1454,16 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
   },
   {
+    id: "account-remote-connection",
+    title: msg("Account & remote connection"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg(
+        "connection mode official service self-hosted server local-only server url login register sign in sign out devices",
+      ),
+    ],
+  },
+  {
     id: "local-environment",
     title: msg("Local environment"),
     to: "/settings/connections",

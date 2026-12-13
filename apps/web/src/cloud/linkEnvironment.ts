@@ -27,7 +27,7 @@ import { ManagedRelay, relayRequestFailureDetail } from "@t3tools/client-runtime
 import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
 
 import { m } from "../i18n/messages";
-import { resolveCloudPublicConfig } from "./publicConfig";
+import { resolveActiveRelayConfig } from "./connectionMode";
 import {
   finishRelayClientInstall,
   reportRelayClientInstallProgress,
@@ -35,7 +35,7 @@ import {
 } from "./relayClientInstallDialog";
 
 function relayUrl(): string | null {
-  return resolveCloudPublicConfig().relayUrl;
+  return resolveActiveRelayConfig().relayUrl;
 }
 
 export class CloudEnvironmentLinkError extends Schema.TaggedError<CloudEnvironmentLinkError>()(
@@ -394,20 +394,21 @@ export const linkEnvironmentToCloud: (input: {
   readonly clerkToken: string;
   readonly mode?: CloudLinkMode;
 }) {
-  const configuredRelayUrl = relayUrl();
+  const activeRelay = resolveActiveRelayConfig();
+  const configuredRelayUrl = activeRelay.relayUrl;
   if (!configuredRelayUrl) {
     return yield* new CloudEnvironmentLinkError({
       message: m(msg`${{ name: "T3CODE_RELAY_URL" }} is not configured.`),
     });
   }
   const managedTunnelsEnabled = (input.mode ?? "managed") === "managed";
-  const providerKind = managedTunnelsEnabled
-    ? MANAGED_ENDPOINT_PROVIDER_KIND
+  const providerKind: RelayManagedEndpointProviderKind = managedTunnelsEnabled
+    ? activeRelay.endpointProviderKind
     : PUBLISH_ONLY_PROVIDER_KIND;
   const relayClient = yield* ManagedRelay.ManagedRelayClient;
   // The environment only signs a proof for the loopback origin this request reaches it on.
   const endpoint = yield* preparedEndpoint(input.target);
-  if (managedTunnelsEnabled) {
+  if (managedTunnelsEnabled && providerKind === MANAGED_ENDPOINT_PROVIDER_KIND) {
     yield* ensureRelayClientAvailable(input.target.environmentId);
   }
 

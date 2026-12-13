@@ -37,6 +37,9 @@ describe("environment HTTP API clients", () => {
       expect(makeEnvironmentHttpApiUrlBuilder("https://b.test/").metadata.descriptor()).toBe(
         "https://b.test/.well-known/t3/environment",
       );
+      expect(
+        makeEnvironmentHttpApiUrlBuilder("https://relay.test/t/tun_123/").metadata.descriptor(),
+      ).toBe("https://relay.test/t/tun_123/.well-known/t3/environment");
     }),
   );
 });

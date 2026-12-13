@@ -79,6 +79,10 @@
         "transcribe-cpp",
       ],
     },
+    "apps/selfhosted": {
+      "entry": ["src/bin.ts!"],
+      "includeEntryExports": true,
+    },
     "apps/desktop": {
       // Electron loads these bundles by filename rather than importing them.
       "entry": [

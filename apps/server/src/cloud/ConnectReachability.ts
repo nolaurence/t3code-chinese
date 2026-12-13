@@ -321,10 +321,16 @@ const make = Effect.gen(function* () {
   );
 
   const probeEndpoint = Effect.fn("ConnectReachability.probeEndpoint")(
-    function* (hostname: string) {
+    function* (target: {
+      readonly hostname: string;
+      readonly endpointUrl?: string | null | undefined;
+    }) {
+      const targetUrl = target.endpointUrl
+        ? `${target.endpointUrl.replace(/\/+$/u, "")}/.well-known/t3/environment`
+        : `https://${target.hostname}/.well-known/t3/environment`;
       // Like the relay's health check, a redirect is the endpoint's answer, never followed.
       const response = yield* httpClient
-        .get(`https://${hostname}/.well-known/t3/environment`, { acceptJson: true })
+        .get(targetUrl, { acceptJson: true })
         .pipe(
           Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
           Effect.timeoutOption(ENDPOINT_REQUEST_TIMEOUT),
@@ -346,14 +352,14 @@ const make = Effect.gen(function* () {
       ) satisfies EndpointProbe;
     },
     Effect.scoped,
-    (effect, hostname) =>
+    (effect, target) =>
       effect.pipe(
         Effect.catch((error) => {
           const code = dnsLookupErrorCode(error);
           if (code === null) return Effect.succeed<EndpointProbe>({ kind: "network_error" });
           if (!NOT_FOUND_CODES.has(code))
             return Effect.succeed<EndpointProbe>({ kind: "dns_failed" });
-          return existsInPublicDns(hostname).pipe(
+          return existsInPublicDns(target.hostname).pipe(
             Effect.map((existsPublicly): EndpointProbe =>
               existsPublicly === null
                 ? { kind: "dns_failed" }
@@ -371,7 +377,10 @@ const make = Effect.gen(function* () {
     const connector = managedTunnelConfigured ? yield* runtime.inspectConnector : null;
     const endpoint =
       connector?.hostname && connector.readyConnections !== 0
-        ? yield* probeEndpoint(connector.hostname)
+        ? yield* probeEndpoint({
+            hostname: connector.hostname,
+            endpointUrl: connector.endpointUrl,
+          })
         : null;
     const facts: ReachabilityFacts = {
       managedTunnelConfigured,
@@ -386,7 +395,10 @@ const make = Effect.gen(function* () {
     // Run only the probes classifyReachability can use for this endpoint result.
     const status = endpoint?.kind === "status" ? endpoint.status : null;
     const needsEdgeProbe =
-      status !== 502 && (connector.readyConnections ?? 0) === 0 && endpoint?.kind !== "dns_failed";
+      !connector.endpointUrl &&
+      status !== 502 &&
+      (connector.readyConnections ?? 0) === 0 &&
+      endpoint?.kind !== "dns_failed";
     const endpointUsesExitNode =
       endpoint?.kind === "timeout" ||
       endpoint?.kind === "network_error" ||

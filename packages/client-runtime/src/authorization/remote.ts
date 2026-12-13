@@ -8,6 +8,7 @@ import {
   type AuthWebSocketTicketUse,
 } from "@t3tools/contracts";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
+import { extractTunnelPathPrefix } from "@t3tools/shared/advertisedEndpoint";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -195,9 +196,8 @@ export const issueRemoteDpopWebSocketTicket = Effect.fn(
 
 function rpcSocketUrl(wsBaseUrl: string): URL {
   const url = new URL(wsBaseUrl);
-  if (url.pathname === "" || url.pathname === "/") {
-    url.pathname = "/ws";
-  }
+  const tunnelPrefix = extractTunnelPathPrefix(url.pathname);
+  url.pathname = `${tunnelPrefix}/ws`;
   return url;
 }
 

@@ -55,7 +55,7 @@ import {
   resolveServerSelfUpdateCapability,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
-import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import { useIsCloudRelayConfigured } from "~/cloud/connectionMode";
 import { useT3ConnectTurnOn } from "~/cloud/useT3ConnectTurnOn";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
@@ -918,7 +918,8 @@ export function CloudLinkRow({
   readonly connectDeviceApproval: ConnectDeviceApprovalControl | null;
 }) {
   const gt = useGT();
-  if (!hasCloudPublicConfig()) return null;
+  const isCloudRelayConfigured = useIsCloudRelayConfigured();
+  if (!isCloudRelayConfigured) return null;
   if (!canReadRelay) {
     return (
       <SettingsRow
@@ -966,6 +967,7 @@ export function CloudRemoteEnvironmentRows({
   readonly savedEnvironments: ReadonlyArray<EnvironmentPresentation>;
   readonly only?: EnvironmentId;
 }) {
+  const isCloudRelayConfigured = useIsCloudRelayConfigured();
   if (only !== undefined) {
     return (
       <CloudEnvironmentConnectRows
@@ -975,7 +977,7 @@ export function CloudRemoteEnvironmentRows({
       />
     );
   }
-  return hasCloudPublicConfig() ? (
+  return isCloudRelayConfigured ? (
     <CloudEnvironmentConnectRows
       primaryEnvironmentId={primaryEnvironmentId}
       savedEnvironments={savedEnvironments}

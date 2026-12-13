@@ -63,13 +63,13 @@ vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
     })) as never,
   };
 });
-vi.mock(import("../../cloud/publicConfig"), async (original) => ({
+vi.mock(import("../../cloud/connectionMode"), async (original) => ({
   ...(await original()),
-  hasCloudPublicConfig: () => state.cloud,
+  useIsCloudRelayConfigured: () => state.cloud,
 }));
-vi.mock(import("@clerk/react"), async (original) => ({
+vi.mock(import("@t3tools/auth-provider"), async (original) => ({
   ...(await original()),
-  useAuth: (() => state.auth) as never,
+  useCloudAuth: (() => ({ ...state.auth, loadFailed: false })) as never,
 }));
 vi.mock(import("../clerk/clerkLoadFailure"), async (original) => ({
   ...(await original()),

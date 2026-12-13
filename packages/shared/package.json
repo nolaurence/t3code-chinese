@@ -279,6 +279,10 @@
       "types": "./src/relayUrl.ts",
       "import": "./src/relayUrl.ts"
     },
+    "./t3RelayTunnel": {
+      "types": "./src/t3RelayTunnel.ts",
+      "import": "./src/t3RelayTunnel.ts"
+    },
     "./relayJwt": {
       "types": "./src/relayJwt.ts",
       "import": "./src/relayJwt.ts"

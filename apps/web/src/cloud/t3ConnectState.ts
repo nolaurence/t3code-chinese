@@ -5,6 +5,12 @@ import type {
 } from "@t3tools/contracts/relay";
 import { parseUrl } from "@t3tools/shared/url";
 
+function isManagedTunnelProvider(
+  providerKind: RelayManagedEndpointProviderKind | undefined,
+): boolean {
+  return providerKind === "cloudflare_tunnel" || providerKind === "t3_relay";
+}
+
 // Require managed discovery: stale tunnel config after a publish-only switch causes endpoint_provider_not_managed.
 export function isManagedTunnelActive(
   linkState: EnvironmentCloudLinkStateResult,
@@ -14,7 +20,7 @@ export function isManagedTunnelActive(
   return (
     linkState.linkRevoked !== true &&
     localManagedTunnel &&
-    (relayProviderKind === undefined || relayProviderKind === "cloudflare_tunnel")
+    (relayProviderKind === undefined || isManagedTunnelProvider(relayProviderKind))
   );
 }
 
@@ -48,11 +54,19 @@ export function t3ConnectMcpUrl(input: {
   readonly tunnelHostname: string | undefined;
   readonly relayEndpoint: RelayManagedEndpoint | undefined;
 }): string | null {
-  const url = input.thisMachine
-    ? parseUrl(`https://${input.tunnelHostname ?? ""}`)
-    : input.relayEndpoint?.providerKind === "cloudflare_tunnel"
-      ? parseUrl(input.relayEndpoint.httpBaseUrl)
-      : null;
+  if (input.relayEndpoint && isManagedTunnelProvider(input.relayEndpoint.providerKind)) {
+    const endpointUrl = parseUrl(input.relayEndpoint.httpBaseUrl);
+    if (
+      endpointUrl &&
+      (endpointUrl.protocol === "https:" ||
+        endpointUrl.hostname === "localhost" ||
+        endpointUrl.hostname === "127.0.0.1")
+    ) {
+      const basePath = endpointUrl.pathname.replace(/\/+$/u, "");
+      return `${endpointUrl.origin}${basePath}/mcp`;
+    }
+  }
+  const url = input.thisMachine ? parseUrl(`https://${input.tunnelHostname ?? ""}`) : null;
   return url?.protocol === "https:" && TUNNEL_HOSTNAME.test(url.hostname)
     ? `${url.origin}/mcp`
     : null;

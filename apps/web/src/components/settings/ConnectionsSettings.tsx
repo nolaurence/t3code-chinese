@@ -95,7 +95,8 @@ import {
   resolveServerSelfUpdateCapability,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
-import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import { useIsCloudRelayConfigured } from "~/cloud/connectionMode";
+import { AccountRemoteConnectionSection } from "./AccountRemoteConnectionSection";
 import { RemoveT3ConnectEnvironmentDialog } from "../clerk/RemoveT3ConnectEnvironmentDialog";
 import { authEnvironment } from "~/state/auth";
 import { environmentCatalog } from "~/connection/catalog";
@@ -773,10 +774,11 @@ function ConnectionsSettingsContent({
 
   // Removing a T3 Connect route preserves account registration; use a separate dialog pointing to
   // deregistration.
+  const isCloudRelayConfigured = useIsCloudRelayConfigured();
   const [pendingT3ConnectRemoval, setPendingT3ConnectRemoval] =
     useState<EnvironmentPresentation | null>(null);
   const handleRemoveSavedBackend = async (environment: EnvironmentPresentation) => {
-    if (environment.relayManaged && hasCloudPublicConfig()) {
+    if (environment.relayManaged && isCloudRelayConfigured) {
       setPendingT3ConnectRemoval(environment);
       return;
     }
@@ -1800,6 +1802,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
 
   return (
     <SettingsPageContainer>
+      <AccountRemoteConnectionSection />
       {desktopBridge ? (
         <SettingsSection id="this-app" title={gt`This app`}>
           <LocalEnvironmentSetting />
@@ -1892,7 +1895,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           </>
         )}
       </SettingsSection>
-      {hasCloudPublicConfig() ? (
+      {isCloudRelayConfigured ? (
         <RemoveT3ConnectEnvironmentDialog
           environmentLabel={pendingT3ConnectRemoval?.label ?? null}
           environmentId={pendingT3ConnectRemoval?.environmentId ?? null}

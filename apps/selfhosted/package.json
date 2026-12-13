@@ -1,0 +1,29 @@
+{
+  "name": "@t3tools/selfhosted",
+  "version": "0.1.14-safe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/bin.ts",
+    "start": "node src/bin.ts",
+    "test": "vp test run --config ../../vite.config.ts --dir .",
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@t3tools/contracts": "workspace:*",
+    "@t3tools/shared": "workspace:*",
+    "effect": "catalog:",
+    "jose": "catalog:",
+    "mysql2": "^3.26.6",
+    "ws": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@t3tools/client-runtime": "workspace:*",
+    "@t3tools/selfhosted-client": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/ws": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

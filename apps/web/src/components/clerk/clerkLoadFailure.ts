@@ -1,7 +1,7 @@
-import { useClerk } from "@clerk/react";
+import { useCloudAuth } from "@t3tools/auth-provider";
 
 export function useClerkLoadFailed() {
-  return useClerk().status === "error";
+  return useCloudAuth().loadFailed;
 }
 
 export function retryClerkLoad() {

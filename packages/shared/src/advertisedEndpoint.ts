@@ -20,6 +20,13 @@ export interface CreateAdvertisedEndpointInput {
   readonly description?: string;
 }
 
+const TUNNEL_PATH_PREFIX_PATTERN = /^\/t\/([a-z0-9][a-z0-9_-]*)(?:\/|$)/i;
+
+export function extractTunnelPathPrefix(pathname: string): string {
+  const match = TUNNEL_PATH_PREFIX_PATTERN.exec(pathname);
+  return match?.[1] ? `/t/${match[1]}` : "";
+}
+
 export function normalizeHttpBaseUrl(rawValue: string): string {
   const url = new URL(rawValue);
   if (url.protocol === "ws:") {
@@ -32,7 +39,8 @@ export function normalizeHttpBaseUrl(rawValue: string): string {
     throw new Error(`Endpoint must use HTTP or HTTPS. Received ${url.protocol}`);
   }
 
-  url.pathname = "/";
+  const tunnelPrefix = extractTunnelPathPrefix(url.pathname);
+  url.pathname = tunnelPrefix.length > 0 ? `${tunnelPrefix}/` : "/";
   url.search = "";
   url.hash = "";
   return url.toString();

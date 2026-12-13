@@ -1,10 +1,10 @@
 import { ClerkProvider } from "@clerk/react";
 import type { ReactNode } from "react";
 
-import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { clerkAppearance } from "./clerkAppearance";
+import { OfficialClerkCloudAuthBridge } from "./OfficialClerkCloudAuthBridge";
 
-/** Lazy-load Clerk so cloudless local mode never downloads it. */
+/** Lazy-load Clerk so cloudless local and self-hosted modes never download it. */
 export default function BrowserManagedAuthShell({
   publishableKey,
   children,
@@ -18,7 +18,7 @@ export default function BrowserManagedAuthShell({
       appearance={clerkAppearance}
       publishableKey={publishableKey}
     >
-      <ManagedRelayAuthProvider>{children}</ManagedRelayAuthProvider>
+      <OfficialClerkCloudAuthBridge>{children}</OfficialClerkCloudAuthBridge>
     </ClerkProvider>
   );
 }

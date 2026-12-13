@@ -47,9 +47,14 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
     ),
   })) as never,
 }));
-vi.mock(import("@clerk/react"), async (original) => ({
+vi.mock(import("@t3tools/auth-provider"), async (original) => ({
   ...(await original()),
-  useAuth: (() => ({ getToken: testState.getToken, isSignedIn: true })) as never,
+  useCloudAuth: (() => ({
+    mode: "official",
+    isLoaded: true,
+    isSignedIn: true,
+    getToken: testState.getToken,
+  })) as never,
 }));
 vi.mock(import("../components/ui/toast"), async (original) => {
   const actual = await original();

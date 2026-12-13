@@ -5,6 +5,7 @@ import "@fontsource-variable/inter";
 import "./index.css";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
+import { connectionModeStore } from "./cloud/connectionMode";
 import { hasCloudPublicConfig } from "./cloud/publicConfig";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
@@ -19,11 +20,11 @@ const router = startAppServices();
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
-const app = <AppRoot router={router} />;
-
-// Split by runtime to keep Clerk out of local startup and clerk-js out of browser builds.
+// Split by runtime to keep Clerk out of local/self-hosted startup and clerk-js out of browser builds.
 const managedAuthShellModule =
-  clerkPublishableKey && hasCloudPublicConfig()
+  clerkPublishableKey &&
+  hasCloudPublicConfig() &&
+  connectionModeStore.getSnapshot().mode === "official"
     ? isElectron
       ? import("./components/clerk/ElectronManagedAuthShell")
       : import("./components/clerk/BrowserManagedAuthShell")
@@ -39,11 +40,11 @@ export const startup = Promise.all([
     if (chunkLoadState.reloadScheduled) return;
     ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
       <React.StrictMode>
-        {ManagedAuthShell && clerkPublishableKey ? (
-          <ManagedAuthShell publishableKey={clerkPublishableKey}>{app}</ManagedAuthShell>
-        ) : (
-          app
-        )}
+        <AppRoot
+          router={router}
+          clerkPublishableKey={clerkPublishableKey}
+          preloadedOfficialAuthShell={ManagedAuthShell}
+        />
       </React.StrictMode>,
     );
   })

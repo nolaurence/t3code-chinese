@@ -1,4 +1,7 @@
-import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
+import type {
+  RelayManagedEndpointOrigin,
+  RelayManagedEndpointRuntimeConfig,
+} from "@t3tools/contracts/relay";
 import { RotatingFileSink, RotatingFileSinkError } from "@t3tools/shared/logging";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as RelayClient from "@t3tools/shared/relayClient";
@@ -29,6 +32,7 @@ import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayClientLedger from "./RelayClientLedger.ts";
+import { startT3RelayTunnelClient, type T3RelayTunnelClientHandle } from "./T3RelayTunnelClient.ts";
 
 export type CloudManagedEndpointRuntimeStatus =
   | {
@@ -44,7 +48,7 @@ export type CloudManagedEndpointRuntimeStatus =
     }
   | {
       readonly status: "running";
-      readonly providerKind: "cloudflare_tunnel";
+      readonly providerKind: "cloudflare_tunnel" | "t3_relay";
       readonly pid: number;
       readonly tunnelId?: string;
       readonly tunnelName?: string;
@@ -63,6 +67,7 @@ export interface ConnectorFacts {
   /** The local origin that remote config routes the public hostname to. */
   readonly origin: string | null;
   readonly protocol: string | null;
+  readonly endpointUrl?: string | null;
 }
 
 export class CloudManagedEndpointRuntime extends Context.Service<
@@ -70,6 +75,7 @@ export class CloudManagedEndpointRuntime extends Context.Service<
   {
     readonly applyConfig: (
       config: RelayManagedEndpointRuntimeConfig | null,
+      origin?: RelayManagedEndpointOrigin,
     ) => Effect.Effect<CloudManagedEndpointRuntimeStatus>;
     /** `null` when no connector is running. */
     readonly inspectConnector: Effect.Effect<ConnectorFacts | null>;
@@ -245,7 +251,13 @@ export const make = Effect.gen(function* () {
   // Without T3 Connect no connector ever runs, whoever asks for one.
   const connectAllowed = ManagedLimits.allowsConnect(yield* ManagedPolicy.ManagedPolicy);
   const activeRef = yield* Ref.make<ActiveConnector | null>(null);
+  const activeT3RelayRef = yield* Ref.make<{
+    readonly handle: T3RelayTunnelClientHandle;
+    readonly configKey: string;
+    readonly config: RelayManagedEndpointRuntimeConfig;
+  } | null>(null);
   const desiredConfigRef = yield* Ref.make<RelayManagedEndpointRuntimeConfig | null>(null);
+  const desiredOriginRef = yield* Ref.make<RelayManagedEndpointOrigin | null>(null);
   const recoveryRequests = yield* Queue.sliding<RelayManagedEndpointRuntimeConfig>(1);
   const tunnelConnections = yield* Queue.sliding<void>(1);
   const readinessChanges = yield* Queue.sliding<void>(1);
@@ -358,6 +370,10 @@ export const make = Effect.gen(function* () {
     relayClientLog ? Effect.withLogger(effect, relayClientLog) : effect;
 
   const stopActive = Effect.gen(function* () {
+    const activeT3Relay = yield* Ref.getAndSet(activeT3RelayRef, null);
+    if (activeT3Relay) {
+      yield* Effect.sync(() => activeT3Relay.handle.stop());
+    }
     const active = yield* Ref.getAndSet(activeRef, null);
     yield* stopConnector(active);
   });
@@ -770,11 +786,69 @@ export const make = Effect.gen(function* () {
   };
 
   reconcileConfig = Effect.fn("CloudManagedEndpointRuntime.reconcileConfig")(function* (config) {
-    if (!config || config.providerKind !== "cloudflare_tunnel") {
+    if (!config) {
       yield* stopActive;
-      return config
-        ? { status: "unsupported", providerKind: config.providerKind }
-        : { status: "disabled" };
+      return { status: "disabled" };
+    }
+    if (config.providerKind === "t3_relay") {
+      const origin = (yield* Ref.get(desiredOriginRef)) ?? {
+        localHttpHost: "127.0.0.1",
+        localHttpPort: 3773,
+      };
+      const t3RelayConfigKey = `${runtimeConfigKey(config)}@${origin.localHttpHost}:${origin.localHttpPort}`;
+      const existingT3Relay = yield* Ref.get(activeT3RelayRef);
+      if (existingT3Relay?.configKey === t3RelayConfigKey) {
+        return {
+          status: "running",
+          providerKind: "t3_relay",
+          pid: process.pid,
+          ...(config.tunnelId ? { tunnelId: config.tunnelId } : {}),
+          ...(config.tunnelName ? { tunnelName: config.tunnelName } : {}),
+        } satisfies CloudManagedEndpointRuntimeStatus;
+      }
+      yield* stopActive;
+      const runFork = Effect.runForkWith(yield* Effect.context<never>());
+      const started = yield* Effect.sync(() =>
+        startT3RelayTunnelClient({
+          config,
+          origin,
+          onConnected: () => {
+            runFork(Queue.offer(tunnelConnections, undefined));
+          },
+          onReadinessChanged: () => {
+            runFork(Queue.offer(readinessChanges, undefined));
+          },
+          onRecoveryNeeded: () => {
+            runFork(Queue.offer(recoveryRequests, config));
+          },
+        }),
+      );
+      if ("error" in started) {
+        return {
+          status: "failed",
+          providerKind: "t3_relay",
+          failure: "spawn-failed",
+          reason: started.error,
+          ...(config.tunnelId ? { tunnelId: config.tunnelId } : {}),
+          ...(config.tunnelName ? { tunnelName: config.tunnelName } : {}),
+        } satisfies CloudManagedEndpointRuntimeStatus;
+      }
+      yield* Ref.set(activeT3RelayRef, {
+        handle: started,
+        configKey: t3RelayConfigKey,
+        config,
+      });
+      return {
+        status: "running",
+        providerKind: "t3_relay",
+        pid: process.pid,
+        ...(config.tunnelId ? { tunnelId: config.tunnelId } : {}),
+        ...(config.tunnelName ? { tunnelName: config.tunnelName } : {}),
+      } satisfies CloudManagedEndpointRuntimeStatus;
+    }
+    if (config.providerKind !== "cloudflare_tunnel") {
+      yield* stopActive;
+      return { status: "unsupported", providerKind: config.providerKind };
     }
 
     const nextConfigKey = runtimeConfigKey(config);
@@ -932,10 +1006,15 @@ export const make = Effect.gen(function* () {
   });
 
   const applyConfig = Effect.fn("CloudManagedEndpointRuntime.applyConfig")(
-    (requested: RelayManagedEndpointRuntimeConfig | null) =>
+    (requested: RelayManagedEndpointRuntimeConfig | null, origin?: RelayManagedEndpointOrigin) =>
       reconcileSemaphore.withPermits(1)(
         Effect.gen(function* () {
           const config = connectAllowed ? requested : null;
+          if (origin !== undefined) {
+            yield* Ref.set(desiredOriginRef, origin);
+          } else if (config === null) {
+            yield* Ref.set(desiredOriginRef, null);
+          }
           // Keep backoff when recovery returns the same tunnel/token, or every recovery respawns a crash loop.
           const desired = yield* Ref.get(desiredConfigRef);
           const unchanged =
@@ -956,6 +1035,11 @@ export const make = Effect.gen(function* () {
     pid: number,
     stillDead: Effect.Effect<boolean>,
   ) {
+    const activeT3Relay = yield* Ref.get(activeT3RelayRef);
+    if (activeT3Relay && pid === process.pid && (yield* stillDead)) {
+      yield* Effect.sync(() => activeT3Relay.handle.restart());
+      return true;
+    }
     const active = yield* Ref.get(activeRef);
     if (!active || Number(active.child.pid) !== pid || !(yield* stillDead)) return false;
     yield* Effect.logWarning(
@@ -980,6 +1064,17 @@ export const make = Effect.gen(function* () {
     );
 
   const inspectConnector = Effect.gen(function* () {
+    const activeT3Relay = yield* Ref.get(activeT3RelayRef);
+    if (activeT3Relay) {
+      return {
+        pid: process.pid,
+        readyConnections: activeT3Relay.handle.isConnected() ? 1 : 0,
+        hostname: activeT3Relay.handle.hostname,
+        origin: activeT3Relay.handle.localOriginUrl,
+        protocol: "websocket",
+        endpointUrl: activeT3Relay.handle.endpointUrl,
+      } satisfies ConnectorFacts;
+    }
     const active = yield* Ref.get(activeRef);
     if (!active || !(yield* active.child.isRunning.pipe(Effect.orElseSucceed(() => false)))) {
       return null;
