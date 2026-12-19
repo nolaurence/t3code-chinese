@@ -6,20 +6,20 @@ import * as Schema from "effect/Schema";
 import type * as Cloudflare from "@cloudflare/workers-types";
 import type { ProtocolBindings } from "./protocolTypes.ts";
 import * as Admission from "./Admission.ts";
-import { developerIdentity } from "./developerAuth.ts";
+import { type CredentialStore, developerIdentity } from "./developerAuth.ts";
 
 export class CacheError extends Schema.TaggedError<CacheError>()("CacheError", {
   status: Schema.Number,
   reason: Schema.String,
   // Which protocol step failed; telemetry only, never sent to clients.
   stage: Schema.optional(Schema.String),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class Bindings extends Context.Service<
   Bindings,
   ProtocolBindings & {
-    readonly developerKeys: string;
-    readonly readerKeys: string;
+    readonly credentials: CredentialStore;
     readonly readLimit: Cloudflare.RateLimit;
     readonly storeLimit: Cloudflare.RateLimit;
   }
@@ -94,12 +94,13 @@ const make = Effect.gen(function* () {
       }
       if (!request.headers.has("authorization"))
         return yield* new CacheError({ status: 401, reason: "missing_identity" });
-      const developer = yield* developerIdentity(request, bindings.developerKeys);
+      const developer = yield* developerIdentity(request, bindings.credentials, "writer");
       if (writing) {
         if (developer === null)
           return yield* new CacheError({ status: 403, reason: "invalid_identity" });
       } else {
-        const reader = developer ?? (yield* developerIdentity(request, bindings.readerKeys));
+        const reader =
+          developer ?? (yield* developerIdentity(request, bindings.credentials, "reader"));
         if (typeof reader !== "string")
           return yield* new CacheError({ status: 403, reason: "read_denied" });
       }

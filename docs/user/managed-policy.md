@@ -58,14 +58,13 @@ Run `t3 policy settings` to list every manageable path from `settings.json` and 
 - `"locked": false` sets a default (users can override).
 - `"locked": true` enforces the value across Settings and project overrides.
 
-Locking `linkedEnvironmentsEnabled` to `false` also disables existing links. T3 Code stops reading, waiting on, or interrupting threads through those links and stops checking whether linked machines are reachable. You can still unlink and revoke access. Saved links work again after removing the policy and restarting T3 Code if the links are still valid and linked environments are enabled.
-
 Key constraints:
 
 - Lock `worktreeCleanup` together with `storageCleanup` worktree rules.
 - `observability` (OTLP endpoints) cannot be managed by policy.
 - Manage `idleCompaction` (not legacy `compactIdleThreads`).
 - Lock `providerInstances.<id>` as a whole, or pin per-driver fields under [`limits.providers.instances`](#providers).
+- A locked object also locks the fields you leave out, at their defaults. This includes fields a later version adds.
 
 ## Limits
 
@@ -111,17 +110,12 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 ### Other capabilities
 
-- `webhookTasks: false`: scheduled tasks and workflows cannot use webhook triggers. Existing webhook tasks stay
-  but do not run, and cannot be turned back on. Users can still edit or delete them.
-- `browserCookieImport: false`: users cannot import cookies from another browser into T3 Code's
-  browser.
-- `previewTunnel: false`: other devices cannot load this machine's `localhost` pages themselves.
-  Browser tabs stream from it instead, and port forwarding and **Open on this device** are
-  unavailable. This wins over the user's
-  [Preview tunnel setting](./remote-access.md#browser-on-a-remote-environment).
-- `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create` and `remove` commands.
-- `telemetry`: accepted for compatibility. It cannot enable [product telemetry](./telemetry.md)
-  in the safe fork.
+- `webhookTasks: false`: Disables scheduled-task and workflow webhooks.
+- `browserCookieImport: false`: Disables importing cookies from other browsers.
+- `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
+- `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
+- `linkedEnvironments: false`: Disables [linked environments](remote-access.md), including existing links: T3 Code stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
+- `telemetry`: Accepted for compatibility. It cannot enable [product telemetry](./telemetry.md) in the safe fork.
 
 ### Providers
 
