@@ -3361,7 +3361,10 @@ function collectUnpackedAsarFiles(
   return output;
 }
 
-const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(function* (root: string) {
+const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(function* (
+  root: string,
+  excludedDirs: ReadonlySet<string> = new Set(),
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const pendingDirectories = [root];
@@ -3375,7 +3378,9 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       const entryPath = path.join(directory, name);
       const kind = yield* resolveEntryType(fs, entryPath, type);
       if (kind === "Directory") {
-        pendingDirectories.push(entryPath);
+        if (!excludedDirs.has(entryPath)) {
+          pendingDirectories.push(entryPath);
+        }
       } else if (kind === "File") {
         count += 1;
       }
@@ -3694,7 +3699,12 @@ export const validateWindowsPackagedPayload = Effect.fn(
     }
   }
 
-  const fileCount = yield* countPayloadFiles(packagedAppDir);
+  // Native Windows builds populate resources/server-compile-cache with one bytecode file per server
+  // ESM chunk (Linux cross-builds skip it), so exclude it from the unpacked-payload bloat guard.
+  const fileCount = yield* countPayloadFiles(
+    packagedAppDir,
+    new Set([path.join(resourcesDir, "server-compile-cache")]),
+  );
   if (fileCount > fileLimit) {
     return yield* new WindowsPackagedPayloadValidationError({
       reason: "file-limit-exceeded",
